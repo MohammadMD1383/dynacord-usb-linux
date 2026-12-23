@@ -1,0 +1,9 @@
+e3d7bbf62b97ed39d3efbf01ad888df9d83a3c5aa32a3c0a479ee2e62cdb5fe2  ReadMe_USB-driver WIN10.pdf
+3740c08795dcffd91dd3de3dbe407cb2ccc02ad2aa5bfb9314aab07b293abc00  windows-driver-2.9.95.2/x64_Win10/dyncrd_u.sys
+68b6909490640ac0d983cec15ced08e1b4a186b59931ed149e34f3e9f365a009  windows-driver-2.9.95.2/x64_Win10/dyncrd_a.sys
+84874067ac47c56b9e2c4f16693feac09f797a18b7e592c3e01d8a50d165c7e1  windows-driver-2.9.95.2/x64_Win10/dyncrd_m.sys
+194d3de20e03a84d3a3def242f105f514aa3934e7bcb9156c3eb66fd910d5694  windows-driver-2.9.95.2/x64_Win10/dyncrd_x64.dll
+e916713112a5cae4aa3b72d47b0d70ff40dc275e545fe0ddd19d2e847833467b  windows-driver-2.9.95.2/x64_Win10/CPLDynacordUSB.exe
+7966c87e0f769b43933786997dc0951c466eb22f520f0551a858978d85dcf69b  windows-driver-2.9.95.2/x64_Win10/dyncrd_u.inf
+7393c57654fceebab7081f2d92c7eb1bf62145ddc50a9d1c8ac6f149964eafd2  windows-driver-2.9.95.2/x64_Win10/dyncrd_a.INF
+884af88c540636b7e18293f9820d198e98449388d4f210646579d6b5c77e1a0c  windows-driver-2.9.95.2/x64_Win10/dyncrd_m.INF

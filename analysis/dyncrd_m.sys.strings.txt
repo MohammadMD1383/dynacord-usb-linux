@@ -1,0 +1,138 @@
+0x000180009190 [.rdata] A: StreamDPCData::term() - waiting for mOutProcessingLock :%d
+0x0001800091d0 [.rdata] A: DMusStream::put - PackageEvent
+0x0001800091f0 [.rdata] A: DMusStream::put - FIXME PackageEvent with pDMKEvt->pNextEvt 
+0x000180009230 [.rdata] A: StreamDPCData::get: found partial processes event
+0x000180009278 [.rdata] A: DMusStream::processOutputEvents
+0x000180009298 [.rdata] A: %s: KSSTATE_RUN != mKSSTATE
+0x0001800092b8 [.rdata] A: %s: mOut.mbIsInTerminate
+0x0001800092e0 [.rdata] A: DMusStream::processOutputEvents - ERROR found PACKAGE_EVT(pEvent)
+0x000180009330 [.rdata] A: DMusStream::processOutputEvents ERROR message %d bytes written:%d
+0x000180009380 [.rdata] A: DMusStream::processOutputEvents InterlockedCompareExchange returned unexpected result
+0x0001800093d8 [.rdata] A: InQueue RealTime overrun
+0x0001800093f8 [.rdata] A: InQueue overrun
+0x000180009410 [.rdata] A: mpAllocatorMXF->GetMessage returned %08X
+0x000180009440 [.rdata] A: DMusStream::sendEvent(%d bytes) - no free event
+0x000180009478 [.rdata] A: mpSinkMXF->PutMessage returned %08X
+0x0001800094a0 [.rdata] A: KeGetPdoFromFdo
+0x0001800094b0 [.rdata] A: 23:01:04
+0x0001800094c0 [.rdata] A: Nov 25 2019
+0x0001800094d0 [.rdata] A: 2.9.95.2
+0x0001800094e0 [.rdata] A: UNLOAD DriverUnload(MIDI) %s built:%s - %s
+0x000180009510 [.rdata] A: MidiDrv
+0x000180009518 [.rdata] A: LOAD DriverEntry (MIDI) %s built:%s - %s
+0x000180009548 [.rdata] A: ...exit Error StartDevice - pPdo is NULL pFdo:%p Irp:%p
+0x000180009930 [.rdata] A: MIDI: check skip port #2 for analog4 vid:%d pid:%d
+0x000180009968 [.rdata] A: MIDI: skip port #2 for elektron overbridge
+0x0001800099d0 [.rdata] A: USBMidiAdapter::fetchVidPid
+0x0001800099f0 [.rdata] A: USBMidiAdapter::callUSBDriver_Std
+0x000180009a18 [.rdata] A: %s this is NULL
+0x000180009a30 [.rdata] A: USBMidiAdapter::callUSBDriver_Dpc
+0x000180009a58 [.rdata] A: USBMidiAdapter::StaticUSBDriverCallback_nodpc
+0x000180009a88 [.rdata] A: ALERT: %s called at DPC level
+0x000180009aa8 [.rdata] A: USBMidiAdapter::USBDriverCallback_nodpc
+0x000180009ad0 [.rdata] A: MIDINotify_DetachMidi
+0x000180009ae8 [.rdata] A: USBMidiAdapter::onTerminate
+0x000180009b08 [.rdata] A: KeWaitForEvent - invalid IRQ Level %d / timeout %d /ID %d
+0x000180009b68 [.rdata] A: MATCH: %ws %ws
+0x000180009b78 [.rdata] A: USBMidiAdapterBase::term :%p
+0x000180009b98 [.rdata] A: USBMidiAdapterBase::term
+0x000180009bb8 [.rdata] A: threadSleep: KeDelayExecutionThread returned ntStatus:%08X
+0x000180009bf8 [.rdata] A: Core::threadsTerm
+0x000180009c0c [.rdata] A: %s %p
+0x000180009c18 [.rdata] A: Core::PtThread::PtThread
+0x000180009c38 [.rdata] A: %s DriverMainThread
+0x000180009c50 [.rdata] A: Core::PtThread::create
+0x000180009c68 [.rdata] A: %s - already created
+0x000180009c80 [.rdata] A: PtThread::queueMessage retry
+0x000180009ca0 [.rdata] A: Core::PtThread::runMessageLoop
+0x000180009cc0 [.rdata] A: %s enableMessaging() failed
+0x000180009ce0 [.rdata] A: Core::PtThread::getMessage
+0x000180009d00 [.rdata] A: %s mMessageState %d unexpected
+0x000180009d20 [.rdata] A: c:\development\libraries\ptcore\ptthread.cpp
+0x000180009d50 [.rdata] A: isCurrentThread()
+0x000180009d68 [.rdata] A: Assertion failed %s in %s %d
+0x000180009d88 [.rdata] A: PtCore::init already initialised
+0x000180009db0 [.rdata] A: Core::term();
+0x000180009dc0 [.rdata] A: Core::term
+0x000180009dd0 [.rdata] A: %s - init not called or term already called
+0x000180009e00 [.rdata] A: Core::term
+0x000180009e10 [.rdata] A: c:\development\libraries\ptcore\ptobject.cpp
+0x000180009e40 [.rdata] A: mRefCounter == 0
+0x000180009e58 [.rdata] A: Assertion failed %s in %s %d
+0x000180009e78 [.rdata] A: c:\development\libraries\ptcore\ptobject.cpp
+0x000180009ea8 [.rdata] A: value >= 0
+0x000180009eb8 [.rdata] A: Assertion failed %s in %s %d
+0x000180009ed8 [.rdata] A: semaphoreAcquire
+0x000180009ef0 [.rdata] A: ALERT %s called in DPC
+0x000180009f08 [.rdata] A: Core::Array::getIndexOf
+0x000180009f20 [.rdata] A: %s pItem not aligned
+0x000180009f38 [.rdata] A: Core::Array::addUnsorted
+0x000180009f58 [.rdata] A: %s out of memory
+0x000180009fdc [.rdata] A: GCTL
+0x000180009fe8 [.rdata] A: .text
+0x000180009ff8 [.rdata] A: .text$mn
+0x00018000a00c [.rdata] A: .idata$5
+0x00018000a020 [.rdata] A: .rdata
+0x00018000a030 [.rdata] A: .rdata$zzzdbg
+0x00018000a048 [.rdata] A: .xdata
+0x00018000a058 [.rdata] A: .data
+0x00018000a068 [.rdata] A: .bss
+0x00018000a078 [.rdata] A: .pdata
+0x00018000a088 [.rdata] A: .idata$2
+0x00018000a09c [.rdata] A: .idata$3
+0x00018000a0b0 [.rdata] A: .idata$4
+0x00018000a0c4 [.rdata] A: .idata$6
+0x00018000a0d8 [.rdata] A: .rsrc$01
+0x00018000a0ec [.rdata] A: .rsrc$02
+0x000180009710 [.rdata] W: DYNACORD_USB_AUDIO_MIDI01
+0x000180009748 [.rdata] W: Elektron Analog Four
+0x000180009778 [.rdata] W: Elektron Analog Rytm
+0x0001800097a8 [.rdata] W: Elektron Analog Keys
+0x0001800097d8 [.rdata] W: Elektron Analog Heat
+0x000180009808 [.rdata] W: Elektron Analog Heat MKII
+0x000180009840 [.rdata] W: Elektron Digitakt
+0x000180009868 [.rdata] W: Elektron Analog Four MKII
+0x0001800098a0 [.rdata] W: Elektron Analog Rytm MKII
+0x0001800098d8 [.rdata] W: Elektron Digitone
+0x000180009900 [.rdata] W: Elektron Digitone Keys
+0x000180009998 [.rdata] W: DYNACORD_USB_AUDIO_MIDI02
+0x000180009b48 [.rdata] W: FriendlyName
+0x00018000d18a [INIT  ] A: DbgPrint
+0x00018000d196 [INIT  ] A: KeInitializeDpc
+0x00018000d1a8 [INIT  ] A: KeFlushQueuedDpcs
+0x00018000d1bc [INIT  ] A: KeInitializeTimer
+0x00018000d1d0 [INIT  ] A: KeCancelTimer
+0x00018000d1e0 [INIT  ] A: KeSetTimer
+0x00018000d1ee [INIT  ] A: KeAcquireSpinLockRaiseToDpc
+0x00018000d20c [INIT  ] A: KeReleaseSpinLock
+0x00018000d220 [INIT  ] A: ExAllocatePool
+0x00018000d232 [INIT  ] A: ExFreePoolWithTag
+0x00018000d246 [INIT  ] A: IoAllocateIrp
+0x00018000d256 [INIT  ] A: IofCallDriver
+0x00018000d266 [INIT  ] A: IoFreeIrp
+0x00018000d272 [INIT  ] A: KeInitializeEvent
+0x00018000d286 [INIT  ] A: KeSetEvent
+0x00018000d294 [INIT  ] A: KeWaitForSingleObject
+0x00018000d2ac [INIT  ] A: ObfReferenceObject
+0x00018000d2c2 [INIT  ] A: ObfDereferenceObject
+0x00018000d2da [INIT  ] A: wcsstr
+0x00018000d2e4 [INIT  ] A: RtlInitUnicodeString
+0x00018000d2fc [INIT  ] A: IoOpenDeviceInterfaceRegistryKey
+0x00018000d320 [INIT  ] A: IoGetDeviceInterfaces
+0x00018000d338 [INIT  ] A: ZwClose
+0x00018000d342 [INIT  ] A: ZwSetValueKey
+0x00018000d350 [INIT  ] A: ntoskrnl.exe
+0x00018000d360 [INIT  ] A: PcNewServiceGroup
+0x00018000d374 [INIT  ] A: PcInitializeAdapterDriver
+0x00018000d390 [INIT  ] A: PcAddAdapterDevice
+0x00018000d3a6 [INIT  ] A: PcRegisterSubdevice
+0x00018000d3bc [INIT  ] A: PcNewPort
+0x00018000d3c8 [INIT  ] A: PcNewMiniport
+0x00018000d3d6 [INIT  ] A: portcls.sys
+0x00018000d3e4 [INIT  ] A: KeDelayExecutionThread
+0x00018000d3fe [INIT  ] A: ExSetTimerResolution
+0x00018000d416 [INIT  ] A: KeInitializeSemaphore
+0x00018000d42e [INIT  ] A: KeReleaseSemaphore
+0x00018000d444 [INIT  ] A: KeInitializeMutex
+0x00018000d458 [INIT  ] A: KeQueryPerformanceCounter
+0x00018000d472 [INIT  ] A: HAL.DLL

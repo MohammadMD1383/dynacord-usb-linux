@@ -1,0 +1,12 @@
+# Build outputs
+/target/
+**/*.rs.bk
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Diagnostic logs & test recordings
+*.wav
+*.log
+dynacord-diag-*

@@ -1,0 +1,1461 @@
+0x000800088530 [.rdata] A: AJ::streamingStarted %p
+0x000800088550 [.rdata] A: usesAjRegularMidiInterface
+0x000800088570 [.rdata] A: must flush mcPort1
+0x000800088588 [.rdata] A: must flush mcPort2
+0x0008000885a0 [.rdata] A: AJ::us366ParseMidi puChar[0] is %02X 
+0x0008000885c8 [.rdata] A: AJ::us366ParseMidi puChar[1] is %02X 
+0x0008000885f0 [.rdata] A: us366 - unimplemented controller %02X %02X
+0x000800088620 [.rdata] A: AJ::inACR_M4_M4_C1
+0x000800088640 [.rdata] A: AsyncPort::term
+0x000800088658 [.rdata] A: AsyncPort::ioctlOpen:%p pData:%p length:%d
+0x000800088688 [.rdata] A: ...already opened
+0x0008000886a0 [.rdata] A: ...owned by another client
+0x0008000886c0 [.rdata] A: ...cAsyncPortConnectData.cSharedMemoryPointer.ptr is NULL
+0x000800088700 [.rdata] A: ...cAsyncPortConnectData.cSharedMemorySize._qw(%d) != sizeof(AsyncPort_SM)(%d)
+0x000800088750 [.rdata] A: ..pipes or handles not valid
+0x000800088770 [.rdata] A: ...no IRPs allocated
+0x000800088788 [.rdata] A: mpPluginFileObject is %p
+0x0008000887a8 [.rdata] A: AsyncPort::ioctlClose:%p
+0x0008000887c8 [.rdata] A: AsyncPort::onDriverFileClosed :%p
+0x0008000887f0 [.rdata] A: AsyncPort file closed
+0x000800088808 [.rdata] A: AsyncPort::stopRead
+0x000800088820 [.rdata] A: ERROR: AsyncPort::stopRead() - invalid IRQ Level %d
+0x000800088858 [.rdata] A: ASYNC_IO_DEC reached 0
+0x000800088870 [.rdata] A: AsyncPort::stopRead wait for mcIOZeroEvent
+0x0008000888a0 [.rdata] A: AsyncPort::stopRead...wait status is :%d
+0x0008000888d0 [.rdata] A: AsyncPort::freeSharedMemory
+0x0008000888f0 [.rdata] A: ...TRIGGER SYNC
+0x000800088908 [.rdata] A: ...RELEASE EVENT POINTER
+0x000800088928 [.rdata] A: ...UNLOCK MDL
+0x000800088938 [.rdata] A: AsyncPort::lockSharedMemory
+0x000800088958 [.rdata] A: AsyncPort::lockSharedMemory mpSharedMemoryMDL:%p length:%d
+0x000800088998 [.rdata] A: ...lock success
+0x0008000889b0 [.rdata] A: ...lock exception %08X
+0x0008000889c8 [.rdata] A: ...mpSharedMemory :%p
+0x0008000889e0 [.rdata] A: ...CONVERT SYNC HANDLE : %p
+0x000800088a00 [.rdata] A: ...KeRetainObjectByHandle returned eventptr:%p
+0x000800088a30 [.rdata] A: AsyncPort::clearEndpoints
+0x000800088a50 [.rdata] A: AsyncPort::onTriggerOut - KeInsertQueueDpc failed ( already running )
+0x000800088a98 [.rdata] A: ASYNC_IO_DEC reached 0
+0x000800088ab0 [.rdata] A: AsyncPort::onTriggerIn - KeInsertQueueDpc failed ( already running )
+0x000800088af8 [.rdata] A: ASYNC_IO_DEC reached 0
+0x000800088b10 [.rdata] A: AsyncPort::dpcIn pRB->prepareRead return NULL
+0x000800088b40 [.rdata] A: AsyncPort::dpcIn IoCallDriver returned:%08X
+0x000800088b70 [.rdata] A: ASYNC_IO_DEC reached 0
+0x000800088b88 [.rdata] A: ASYNC_IO_DEC reached 0
+0x000800088ba0 [.rdata] A: AsyncPort::dpcOut mpSharedMemory:%p mpOutPipe:%p mpOutPipe->m_hHandle:%p mpSharedMemory->isNotify:%d
+0x000800088c08 [.rdata] A: AsyncPort::dpcOut pRB->prepareWrite return NULL
+0x000800088c40 [.rdata] A: AsyncPort::dpcOut IoCallDriver returned:%08X
+0x000800088c70 [.rdata] A: AsyncPort::dpcOut pBlock->mStatus == ASYNC_STATUS_TRANSMITTING after error
+0x000800088cc0 [.rdata] A: ASYNC_IO_DEC reached 0
+0x000800088cd8 [.rdata] A: ASYNC_IO_DEC reached 0
+0x000800088cf0 [.rdata] A: AsyncPort::outAsyncCompletionRoutine irp(%p) canceled
+0x000800088d30 [.rdata] A: AsyncPort::outAsyncCompletionRoutine notify %d completed with code %d. Length:%d
+0x000800088d88 [.rdata] A: ASYNC_IO_DEC reached 0
+0x000800088da0 [.rdata] A: AsyncPort(%p)::...inAsyncCompletionRoutine error status:%08X
+0x000800088de0 [.rdata] A: AsyncPort(%p)::inAsyncCompletionRoutine notify %d completed with code %d readLength:%d
+0x000800088e38 [.rdata] A: AsyncPort(%p) ASYNC_IO_DEC reached 0
+0x000800088e60 [.rdata] A: ASYNC_IO_DEC reached 0
+0x000800088ea0 [.rdata] A: PGDevice::bulkAudioRun
+0x000800088eb8 [.rdata] A: m_pcOutPipeKeepAlive is %p
+0x000800088ed8 [.rdata] A: m_pcOutPipeKeepAlive->Handle is %p
+0x000800088f00 [.rdata] A: PGDevice::bulkAudioIn() StreamingSuspended:%d bStreamingStarted:%d pipe:%p handle:%p DeviceHardwareFailure:%d
+0x000800088f70 [.rdata] A: PGDevice::bulkAudioIn() no free-irp found
+0x000800088fa0 [.rdata] A: PGDevice::bulkAudioOut() StreamingSuspended:%d bStreamingStarted:%d pipe:%p handle:%p DeviceHardwareFailure:%d
+0x000800089010 [.rdata] A: PGDevice::bulkAudioOut() no free-irp found
+0x000800089040 [.rdata] A: PGDevice::bulkInpEvent IRP status is:%08X len:%d
+0x000800089078 [.rdata] A: PGDevice::bulkInpEvent IRP status is:%08X len:%d
+0x0008000890b0 [.rdata] A: PGDevice::bulkInpEvent
+0x0008000890c8 [.rdata] A: PGDevice::bulkInpEvent process
+0x0008000890e8 [.rdata] A: PGDevice::bulkInpEvent nFrames:%d with bytes:%d
+0x000800089120 [.rdata] A: PGDevice::bulkOutEvent
+0x000800089150 [.rdata] A: InterruptAudio::term
+0x000800089168 [.rdata] A: InterruptAudio::onUnconfigure
+0x000800089188 [.rdata] A: InterruptAudio::next pipe:%p handle:%p
+0x0008000891b0 [.rdata] A: PGDevice::interruptAudioRun
+0x0008000891d0 [.rdata] A: PGDevice::interruptAudioRun() - NO PIPES
+0x000800089200 [.rdata] A: mRtsBulkOutFramesPerBlock is %d
+0x000800089228 [.rdata] A: PGDevice::interruptAudioRun USB::resetPipe (in) returned %08X
+0x000800089270 [.rdata] A: PGDevice::interruptAudioRun mDmaEncoder:%p mDmaDecoder:%p mSelectedDMAInputChannels:%d
+0x0008000892d0 [.rdata] A: PGDevice::interruptAudioRun mRtsBulkInFramesPerBlock:%d mRtsBulkOutFramesPerBlock:%d
+0x000800089330 [.rdata] A: PGDevice::interruptAudioRun USB::resetPipe (out) returned %08X
+0x000800089370 [.rdata] A: PGDevice::interruptAudioRun
+0x000800089390 [.rdata] A: PGDevice::interruptAudioIn() no free-irp found
+0x0008000893c0 [.rdata] A: PGDevice::interruptAudioIn IoCallDriver returned %08X
+0x0008000893f8 [.rdata] A: mFrameDiffCounter.on_Output
+0x000800089418 [.rdata] A: PGDevice::interruptOutProcess_Elektron %d packets in %d bytes
+0x000800089458 [.rdata] A: pRBOut->mURB->TransferBufferLength:
+0x000800089480 [.rdata] A: pRBOut->mExpectedEndpointBytes:
+0x0008000894a8 [.rdata] A: PGDevice::interruptAudioOut() - max out packets reached
+0x0008000894e8 [.rdata] A: PGDevice::interruptAudioOut() no free-irp found
+0x000800089520 [.rdata] A: PGDevice::interruptAudioOut IoCallDriver returned %08X
+0x000800089558 [.rdata] A: PGDevice::interruptInpEvent IRP status is:%08X len:%d
+0x000800089590 [.rdata] A: PGDevice::interruptInpEvent
+0x0008000895b0 [.rdata] A: PGDevice::interruptInpEvent mIsoInDecoder:%p pAudioSMIn:%p
+0x0008000895f0 [.rdata] A: PGDevice::interruptInpEvent IRP status is:%08X
+0x000800089620 [.rdata] A: PGDevice::interruptInpEvent
+0x000800089640 [.rdata] A: PGDevice::interruptInpEvent mIsoInDecoder:%p pAudioSMIn:%p
+0x000800089680 [.rdata] A: PGDevice::interruptOutEvent
+0x0008000896a0 [.rdata] A: PGDevice::interruptOutEvent lenth:%d statUrb:%08X
+0x0008000896d8 [.rdata] A: PGDevice::interruptOutEvent() - send one more irp
+0x000800089710 [.rdata] A: PGDevice::interruptAudioInCompletion
+0x000800089738 [.rdata] A: ERROR %s unexpected non DPC level :%d
+0x000800089760 [.rdata] A: ...PGDevice::interruptAudioInCompletion Unsuccess IOStatus:%08X Cancel:%d URBStat:%08X URBFlags:%08X len:%d
+0x0008000897d0 [.rdata] A: ...PGDevice::interruptAudioInCompletion RB:%p IRP:%p completed with status:%08X
+0x000800089828 [.rdata] A: ...invalid parameter
+0x000800089840 [.rdata] A: ...PGDevice::interruptAudioInCompletion Unsuccess Cancel:%d URBStat:%08X URBFlags:%08X
+0x000800089898 [.rdata] A: Hdr.Length :%d
+0x0008000898a8 [.rdata] A: Hdr.Function :%d
+0x0008000898c0 [.rdata] A: TransferBufferMDL  :%p
+0x0008000898d8 [.rdata] A: TransferFlags  :%08X
+0x0008000898f0 [.rdata] A: UrbLink  :%p
+0x000800089900 [.rdata] A: PipeHandle  :%p
+0x000800089918 [.rdata] A: TransferBufferLength :%d
+0x000800089938 [.rdata] A: ...PGDevice::interruptAudioInCompletion IRP:%p canceled
+0x000800089978 [.rdata] A: PGDevice::pAudioInterruptRB No urb or invalid status
+0x0008000899b0 [.rdata] A: PGDevice::interruptAudioOutCompletion
+0x0008000899d8 [.rdata] A: ERROR %s unexpected non DPC level :%d
+0x000800089a00 [.rdata] A: ...PGDevice::interruptAudioOutCompletion STATUS_CANCELED
+0x000800089a40 [.rdata] A: PGDevice::interruptAudioOutCompletion
+0x000800089a70 [.rdata] A: %s Irp-Status:%08X Urb-Status:%08X UsbdFlags:%08X TransfBuffLen:%d
+0x000800089ac0 [.rdata] A: ...PGDevice::interruptAudioOutCompletion IRP:%p completed with status:%08X
+0x000800089b10 [.rdata] A: ...PGDevice::interruptAudioOutCompletion IRP:%p canceled
+0x000800089b50 [.rdata] A: ...already allocated
+0x000800089b68 [.rdata] A: AudioInterruptRB::initRead() - invalida data
+0x000800089b98 [.rdata] A: AudioInterruptRB::unuse
+0x000800089bb0 [.rdata] A: ERROR: %s unexpected value %d
+0x000800089bd0 [.rdata] A: AudioInterruptRB::use
+0x000800089bf0 [.rdata] A: ERROR: %s atomicCas32(&mUseCount,1,0) returned false. RB is already in use
+0x000800089c40 [.rdata] A: AudioInterruptRB::setTransferMilliSecondsLength to %d samples:%d,bytes:%d mSamplesPerMicroframe:%d mExpectedEndpointBytes:%d 
+0x000800089cc0 [.rdata] A: FATAL AudioInterruptRB::prepare - mUseCount:%d !!
+0x000800089cf8 [.rdata] A: AudioInterruptRB::cancel
+0x000800089d18 [.rdata] A: %s calling IoCancelIrp on mIRP:%p
+0x000800089d40 [.rdata] A: AudioInterruptRB::cancel
+0x000800089d60 [.rdata] A: ERROR: %s IoCancelIrp(mIRP) failed. Irql is:%d
+0x000800089da0 [.rdata] A: WARNING registryGetLong failed %ws %ws default:%d
+0x000800089dd8 [.rdata] A: WARNING registryGetQWord failed %ws %ws default:%d
+0x000800089e10 [.rdata] A: WARNING registrySetLong failed %ws %ws value:%d error:%08X
+0x000800089e50 [.rdata] A: WARNING registrySetString failed %ws %ws string:%s error:%08X
+0x000800089e90 [.rdata] A: WARNING registrySetQuad failed %ws %ws value:%I64d error:%08X
+0x000800089ed0 [.rdata] A: WARNING registryWriteBinary failed %ws %ws len:%d error:%08X
+0x000800089f10 [.rdata] A: ...RegValue not written - STATUS_INVALID_PARAMETER
+0x000800089f48 [.rdata] A: ...RegValue not written - STATUS_OBJECT_NAME_NOT_FOUND
+0x000800089f80 [.rdata] A: ...RegValue not written
+0x000800089fa0 [.rdata] A: reg_query_binary dest:%p max:%d
+0x000800089fc8 [.rdata] A: reg_query_binary %ws %d %p %d %p %p
+0x000800089ff0 [.rdata] A: WARNING registryReadBinary failed %ws %ws status:%08X
+0x00080008a028 [.rdata] A: registryReadBinary status:%08X
+0x00080008a048 [.rdata] A: IRP_MN_START_DEVICE                 
+0x00080008a070 [.rdata] A: IRP_MN_QUERY_REMOVE_DEVICE          
+0x00080008a098 [.rdata] A: IRP_MN_REMOVE_DEVICE                
+0x00080008a0c0 [.rdata] A: IRP_MN_CANCEL_REMOVE_DEVICE         
+0x00080008a0e8 [.rdata] A: IRP_MN_STOP_DEVICE                  
+0x00080008a110 [.rdata] A: IRP_MN_QUERY_STOP_DEVICE            
+0x00080008a138 [.rdata] A: IRP_MN_CANCEL_STOP_DEVICE           
+0x00080008a160 [.rdata] A: IRP_MN_QUERY_DEVICE_RELATIONS       
+0x00080008a188 [.rdata] A: IRP_MN_QUERY_INTERFACE              
+0x00080008a1b0 [.rdata] A: IRP_MN_QUERY_CAPABILITIES           
+0x00080008a1d8 [.rdata] A: IRP_MN_QUERY_RESOURCES              
+0x00080008a200 [.rdata] A: IRP_MN_QUERY_RESOURCE_REQUIREMENTS  
+0x00080008a228 [.rdata] A: IRP_MN_QUERY_DEVICE_TEXT            
+0x00080008a250 [.rdata] A: IRP_MN_FILTER_RESOURCE_REQUIREMENTS 
+0x00080008a278 [.rdata] A: IRP_MN_READ_CONFIG                  
+0x00080008a2a0 [.rdata] A: IRP_MN_WRITE_CONFIG                 
+0x00080008a2c8 [.rdata] A: IRP_MN_EJECT                        
+0x00080008a2f0 [.rdata] A: IRP_MN_SET_LOCK                     
+0x00080008a318 [.rdata] A: IRP_MN_QUERY_ID                     
+0x00080008a340 [.rdata] A: IRP_MN_QUERY_PNP_DEVICE_STATE       
+0x00080008a368 [.rdata] A: IRP_MN_QUERY_BUS_INFORMATION        
+0x00080008a390 [.rdata] A: IRP_MN_DEVICE_USAGE_NOTIFICATION    
+0x00080008a3b8 [.rdata] A: IRP_MN_SURPRISE_REMOVAL             
+0x00080008a3e0 [.rdata] A: IRP_MN_QUERY_LEGACY_BUS_INFORMATION(0x18) 
+0x00080008a410 [.rdata] A: IRP_MN_DEVICE_ENUMERATED
+0x00080008a430 [.rdata] A: Unknown PNP Code
+0x00080008a448 [.rdata] A: keGetPnpCodeText
+0x00080008a460 [.rdata] A: %s unknown pnp code 0x%08X (%d)
+0x00080008a488 [.rdata] A: IRP_MN_WAIT_WAKE
+0x00080008a4a0 [.rdata] A: IRP_MN_POWER_SEQUENCE
+0x00080008a4b8 [.rdata] A: IRP_MN_SET_POWER
+0x00080008a4d0 [.rdata] A: IRP_MN_QUERY_POWER
+0x00080008a4e8 [.rdata] A: Unknown Power Code
+0x00080008a500 [.rdata] A: keGetPowerCodeText
+0x00080008a518 [.rdata] A: %s unknown power code 0x%08X (%d)
+0x00080008a540 [.rdata] A: FileList::dpcLock atomicCas32(&mDpcLock, 1, 0) failed
+0x00080008a578 [.rdata] A: FileList::dpcLockUpdate isDpcLocked() reurned false
+0x00080008a5b0 [.rdata] A: FileList::dpcUnlock ERROR: mpRoot != pRoot
+0x00080008a5e0 [.rdata] A: FileList::dpcUnlock atomicCas32(&mDpcLock, 0, 1) failed
+0x00080008a620 [.rdata] A: FileList::addHead atomicCasPtr looped:%d
+0x00080008a650 [.rdata] A: FileList::addTail warning: pFile->mpNext:%p. null was expected
+0x00080008a690 [.rdata] A: FileList::psvAddHead WARNING: dpcLock is:%d. expected to be 0
+0x00080008a6d0 [.rdata] A: FileList::psvAddHead WARNING: mPsvCount is:%d. expected to be 1
+0x00080008a718 [.rdata] A: FileList::dpcAddHead WARNING: dpcLock is:%d. expected to be 1
+0x00080008a760 [.rdata] A: FileList::dpcAddHead WARNING: mPsvCount is:%d. expected to be 0
+0x00080008a7a8 [.rdata] A: FileList::dpcAddTail WARNING: dpcLock is:%d. expected to be 1
+0x00080008a7f0 [.rdata] A: FileList::dpcAddTail WARNING: mPsvCount is:%d. expected to be 0
+0x00080008a840 [.rdata] A: FileList::psvRemoveHead WARNING: dpcLock is:%d. expected to be 0
+0x00080008a890 [.rdata] A: FileList::psvRemoveHead WARNING: mPsvCount is:%d. expected to be 1
+0x00080008a8e0 [.rdata] A: FileList::psvRemoveFile WARNING: dpcLock is:%d. expected to be 0
+0x00080008a930 [.rdata] A: FileList::psvRemoveFile WARNING: mPsvCount is:%d. expected to be 1
+0x00080008a980 [.rdata] A: FileList::dpcRemoveFile WARNING: dpcLock is:%d. expected to be 1
+0x00080008a9d0 [.rdata] A: FileList::dpcRemoveFile WARNING: mPsvCount is:%d. expected to be 0
+0x00080008aa18 [.rdata] A: DriverDispatchData::DriverDispatchData
+0x00080008aa40 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x00080008aa70 [.rdata] A: wait for thread main...
+0x00080008aa90 [.rdata] A: thread entered state:%d
+0x00080008aab0 [.rdata] A: KERNELTHREAD was alerted or something like that. terminating
+0x00080008aaf0 [.rdata] A: Thread terminate requested
+0x00080008ab10 [.rdata] A: wait for thread termination...
+0x00080008ab30 [.rdata] A: thread terminated
+0x00080008ab48 [.rdata] A: KernelThread::queueCmd cmd:%d from:%s
+0x00080008ab70 [.rdata] A: KernelThread::queueCmd(char iCode:%d) - atomicRead(&mState) != THREAD_STATE_RUNNING
+0x00080008abc8 [.rdata] A: KernelThread::queueCmd(char iCode:%d) - m_hThread is NULL
+0x00080008ac08 [.rdata] A: ***** Invalid IRQ Level in bool KernelThreadBank::init
+0x00080008ac40 [.rdata] A: cmpxValue is %d after pBank->doHandleStreamBroken
+0x00080008ac78 [.rdata] A: pBank->mbDisableThreadFunc
+0x00080008ac98 [.rdata] A: exit KernelThreadBank::Thread::loop()
+0x00080008acc0 [.rdata] A: KernelThreadBank::setRtsFunc %p
+0x00080008ace8 [.rdata] A: KernelThreadBank::queueHandleStreamBroken - queued
+0x00080008ad20 [.rdata] A: KernelThreadBank::queueHandleStreamBroken - already queued or currently processing
+0x00080008ad78 [.rdata] A: KernelThreadBank::doHandleStreamBroken - processing
+0x00080008adb0 [.rdata] A: KernelThreadBank::threadedHandleStreamBroken
+0x00080008ade0 [.rdata] A: KernelThreadBank::doHandleStreamBroken - ...locked
+0x00080008ae20 [.rdata] A: ******************** ENTER m_cKernelDevice.dispatchHandleStreamBroken()
+0x00080008ae70 [.rdata] A: ******************** EXIT m_cKernelDevice.dispatchHandleStreamBroken()
+0x00080008aec0 [.rdata] A: AudioSubDevice::onPnpIrp
+0x00080008aee0 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x00080008af08 [.rdata] A: ...REMOVE WDM Device:%p
+0x00080008af28 [.rdata] A: AudioSubDevice::onInternalIrp
+0x00080008af48 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x00080008af70 [.rdata] A: PtWdmSubDevice::doProcessPnPIrp - IRP_MN_QUERY_DEVICE_RELATIONS
+0x00080008afb0 [.rdata] A: AudioSubDevice::onInternalIrp
+0x00080008afd0 [.rdata] A: ALERT %s called while SubDevice is in surprise removal state
+0x00080008b010 [.rdata] A: AudioSubDevice::onInternalIrp
+0x00080008b030 [.rdata] A: ALERT %s called while SubDevice is in not-started state
+0x00080008b070 [.rdata] A: MMEIOCode_MMEClientStartFinished from %p
+0x00080008b0a0 [.rdata] A: MME_Register_MMEClient SubDeviceID:%d type:%d
+0x00080008b0d0 [.rdata] A: MMEIOCode_AttachMME from %p
+0x00080008b0f0 [.rdata] A: ...returns STATUS_INVALID_DEVICE_STATE
+0x00080008b118 [.rdata] A: Elektron-no config change from mme
+0x00080008b140 [.rdata] A: AudioSubDevice::EventHandler_PowerOff
+0x00080008b168 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x00080008b190 [.rdata] A: MEDIA\DYNACORD_USB_AUDIOADAPTER
+0x00080008b1b0 [.rdata] A: DYNACORD USB-AUDIO
+0x00080008b1c4 [.rdata] A: ID01
+0x00080008b1d0 [.rdata] A: AudioSubDevice::dispatch expected below DISPATCH_LEVEL.
+0x00080008b210 [.rdata] A: InterlockedExchange(&mMMEActionLock, 0) was 0 - 1
+0x00080008b248 [.rdata] A: InterlockedExchange(&mMMEActionLock, 0) was 0 - 2
+0x00080008b320 [.rdata] A: Z<ZDR
+0x00080008b370 [.rdata] A: \f,{*
+0x00080008b390 [.rdata] A: chooseDMADecoder for PROD_PLOYTEC_DOTEC_i64_USB chan:%d
+0x00080008b3d0 [.rdata] A: ...not supported
+0x00080008b3e8 [.rdata] A: choose dmaDecode16To08At32Bit
+0x00080008b408 [.rdata] A: chooseDMAEncoder for PROD_PLOYTEC_DOTEC_i64_USB chan:%d
+0x00080008b448 [.rdata] A: ERROR NOT FOR DB2
+0x00080008b460 [.rdata] A: bulkOrInterruptAudio_chooseDMAEncoder for interrupt based U86XT
+0x00080008b4a8 [.rdata] A: ...no suitable encoder found for channel count:%d
+0x00080008b4e0 [.rdata] A: bulkOrInterruptAudio_chooseDMAEncoder for interrupt based DB4 U168XT
+0x00080008b540 [.rdata] A: bulkOrInterruptAudio_chooseDMAEncoder for interrupt based 10-chout
+0x00080008b5a0 [.rdata] A: bulkOrInterruptAudio_chooseDMAEncoder for interrupt Allen Heath based 10-chout
+0x00080008b5f0 [.rdata] A: bulkOrInterruptAudio_chooseDMAEncoder for interrupt based 16-chout
+0x00080008b638 [.rdata] A: LOAD MIXER BINARIES US1200
+0x00080008b720 [.rdata] A: ...success id:%08X
+0x00080008b738 [.rdata] A: LOAD MIXER BINARIES UH7000
+0x00080008b820 [.rdata] A: ...success id:%08X
+0x00080008b838 [.rdata] A: LOAD MIXER BINARIES 366
+0x00080008b920 [.rdata] A: ...success id:%08X
+0x00080008b938 [.rdata] A: LOAD MIXER BINARIES 322
+0x00080008ba30 [.rdata] A: ...success id:%08X
+0x00080008bae8 [.rdata] A: ...leave device removal in progress
+0x00080008bb10 [.rdata] A: FATAL: no config descriptor mDeviceDescriptor.m_uNumConfigurations:%d
+0x00080008bb58 [.rdata] A: VENDOR_ELEKTRON -  use config #1
+0x00080008bb80 [.rdata] A: SoundDevices MixPre: use config #1
+0x00080008bba8 [.rdata] A: ERROR SoundDevice MixPre: configuration %d does not exist
+0x00080008bbe8 [.rdata] A: changed channels.uConfiguration to:%d
+0x00080008bc10 [.rdata] A: Found Vendor(MIDI) interface
+0x00080008bc30 [.rdata] A: NO Vendor(MIDI) interface
+0x00080008bc50 [.rdata] A: assign interfaces for Elektron Overbridge(1) enabled devices
+0x00080008bc90 [.rdata] A: assign interfaces for JCT 2.0 (int) devices
+0x00080008bcc0 [.rdata] A: assign interfaces for JCT 2.0 (int) devices
+0x00080008bcf0 [.rdata] A: m_pcOutPipeKeepAlive is %p
+0x00080008bd10 [.rdata] A: PGDevice::tryFindInterfaces valid for Elektron Overbridge(1)
+0x00080008bd50 [.rdata] A: ISO OUT ENCODER PROD_TEAC_US366 
+0x00080008bd78 [.rdata] A: ...2 channel out mode - use mapping converter
+0x00080008bda8 [.rdata] A: ...6 channel out mode - use default converter
+0x00080008bdd8 [.rdata] A: ...4 channel out mode - use mapping converter
+0x00080008be08 [.rdata] A: ISO OUT ENCODER PROD_TEAC_UH7000 
+0x00080008be30 [.rdata] A: ...2 channel out mode - use mapping converter
+0x00080008be60 [.rdata] A: ...4 channel out mode - use default converter
+0x00080008be90 [.rdata] A: ...crimson 4 channel out mode - use mapping converter
+0x00080008bec8 [.rdata] A: mIsoOutEncoder = usbEncode24STD_Swap;
+0x00080008bef0 [.rdata] A: input postprocessor: change routing for crumar
+0x00080008bf20 [.rdata] A: postprocessUS144_10_NoDigital
+0x00080008bf40 [.rdata] A: PROD_TEAC_US600 no digital
+0x00080008bf60 [.rdata] A: Zero Input On Digital PROD_PLOYTEC_ALLEN_HEATH_XONE_2D
+0x00080008bf98 [.rdata] A: Zero Input On Digital PROD_PLOYTEC_ALLEN_HEATH_XONE_4D
+0x00080008bfd0 [.rdata] A: Zero Input On Digital PROD_PLOYTEC_ALLEN_HEATH_XONE_DX
+0x00080008c008 [.rdata] A: Zero Input On Digital
+0x00080008c020 [.rdata] A: Zero Input On Digital US1641/US1800/US2000
+0x00080008c050 [.rdata] A: RIAA filter channel 1+2
+0x00080008c078 [.rdata] A: RIAA filter channel 3+4
+0x00080008c0a0 [.rdata] A: US3XX_NEED_INIT
+0x00080008c0c0 [.rdata] A: ...mUs3xxData.isStereoMixMode()
+0x00080008c0f0 [.rdata] A: ...mUs3xxData.is6ChannelOutMode()
+0x00080008c118 [.rdata] A: ...mUs3xxData 4 ChannelOutMode
+0x00080008c138 [.rdata] A: ...StereoMixMode
+0x00080008c150 [.rdata] A: ...4/4 Mode
+0x00080008c160 [.rdata] A: ...US1200 StereoMixMode
+0x00080008c188 [.rdata] A: ...mUs3xxData 6/2 Mode
+0x00080008c1a0 [.rdata] A: ...4 channel out only
+0x00080008c1b8 [.rdata] A: choose usbDecode24_HML as input decoder
+0x00080008c1f0 [.rdata] A: set mIsoInDecoder for PROD_TEAC_US366 
+0x00080008c218 [.rdata] A: ...4 channel in mode - use default converter
+0x00080008c248 [.rdata] A: ...6 channel in mode - default converter
+0x00080008c278 [.rdata] A: set mIsoInDecoder for PROD_TEAC_UH7000
+0x00080008c2a0 [.rdata] A: set mIsoInDecoder for PROD_TEAC_US1200
+0x00080008c2c8 [.rdata] A: ...stereo mix mode
+0x00080008c2e0 [.rdata] A: choose usbDecode32Msb as input decoder
+0x00080008c308 [.rdata] A: PGDevice::startStreaming
+0x00080008c328 [.rdata] A: ...device is not present
+0x00080008c348 [.rdata] A: *** VENDOR_HANPIN,PROD_HANPIN_ELECTRIX_EBOX44
+0x00080008c378 [.rdata] A: *** SETFREQ IN :%d
+0x00080008c390 [.rdata] A: *** SETFREQ OUT :%d
+0x00080008c3a8 [.rdata] A: Jambox Settings
+0x00080008c718 [.rdata] A: PGDevice::isocAudioRun
+0x00080008c7e0 [.rdata] A: ADC_BOOST:%X VOLUME_OUT_L:0x%X VOLUME_OUT_R:0x%X VOLUME_ADC:0x%X VOLUME_MONITOR:0x%X
+0x00080008c838 [.rdata] A: PGDevice::isocAudioRun
+0x00080008c850 [.rdata] A: mpIsocInPipe:%p m_pcOutPipe:%p
+0x00080008c870 [.rdata] A: PGDevice::setSelectors
+0x00080008cbb0 [.rdata] A: IsocOut packet %d of %d error with status:%08X urbstat:%08X off:%d len:%d
+0x00080008cc00 [.rdata] A: PGDevice::createFile single Instance file already created
+0x00080008cc40 [.rdata] A: PGDevice::createFile assign single Instance file
+0x00080008cc78 [.rdata] A: PGDevice::deleteFile release single Instance file
+0x00080008ccb0 [.rdata] A: PGDevice::setChannels sr:%d in:%d/%d out:%d/%d
+0x00080008cce0 [.rdata] A: MODIFY FREQUENCY FROM:%d TO:%d
+0x00080008cd00 [.rdata] A: PGDevice::setChannels
+0x00080008cd18 [.rdata] A: ------------ CALLING RESTART DEVICE
+0x00080008cd40 [.rdata] A: 3 %p m_cSettings.mDeviceSettings.channels sr:%d in:%d/%d out:%d/%d
+0x00080008cd90 [.rdata] A: 4 %p m_cSettings.mDeviceSettings.channels sr:%d in:%d/%d out:%d/%d
+0x00080008cde0 [.rdata] A: 5 %p m_cSettings.mDeviceSettings.channels sr:%d in:%d/%d out:%d/%d
+0x00080008ce30 [.rdata] A: 6 %p m_cSettings.mDeviceSettings.channels sr:%d in:%d/%d out:%d/%d
+0x00080008ce78 [.rdata] A: PGDevice::deviceUnplugged
+0x00080008ce98 [.rdata] A: PGDevice::stcNotify what:%d value:%d
+0x00080008cec0 [.rdata] A: ...!mpDriverSM
+0x00080008ced0 [.rdata] A: mControlFiles[i]->mpKeFile->stcNotify(what,value);
+0x00080008cf08 [.rdata] A: updateAjInputSelector set bit for us1200/uh7000 stereo mode
+0x00080008cf48 [.rdata] A: WRITE INPUT SELECT status:%08X data:%02X
+0x00080008cf78 [.rdata] A: digital locked at %d 
+0x00080008cf90 [.rdata] A: failed to measure digital input samplerate
+0x00080008cfc0 [.rdata] A: will retry...
+0x00080008cfd0 [.rdata] A: Update digital locked at %d 
+0x00080008cff0 [.rdata] A: ***** DOTEC dlf:%d freq:%d in:%d out:%d 
+0x00080008d01c [.rdata] A: %s 1
+0x00080008d028 [.rdata] A: ***** Device Frequency mismatch expected:%d current:%d 
+0x00080008d060 [.rdata] A: EPT_SetCurrentConfig
+0x00080008d078 [.rdata] A: ---unsupported bcd device: %04X, expected:%04X
+0x00080008d0a8 [.rdata] A: Overbridge: config:%d freq:%d in:%d/%d out:%d/%d
+0x00080008d0e0 [.rdata] A: PGDevice::resumeStreaming iip:%p iop:%p bip:%p bop:%p intip:%p intop:%p
+0x00080008d12c [.rdata] A: %s 2
+0x00080008d138 [.rdata] A: mStreamStartLoopCount is :%d
+0x00080008d158 [.rdata] A: ---unsupported bcd device: %04X, expected:%04X
+0x00080008d188 [.rdata] A: mpDMAAudioInBuffer is NULL
+0x00080008d1a8 [.rdata] A: mpPrivateDataInBuffer is NULL
+0x00080008d1c8 [.rdata] A: Streaming: interrupt in, isoc out
+0x00080008d1f0 [.rdata] A: Streaming: interrupt audio
+0x00080008d210 [.rdata] A: Streaming: isoc in, bulk out
+0x00080008d230 [.rdata] A: Streaming: isoc in, isoc out
+0x00080008d250 [.rdata] A: Streaming: isoc in
+0x00080008d268 [.rdata] A: Streaming: isoc out, bulk in
+0x00080008d288 [.rdata] A: Streaming: isoc out
+0x00080008d2a0 [.rdata] A: Streaming: bulk audio
+0x00080008d2b8 [.rdata] A: PGDevice::requestIOFeedback() no free-irp found
+0x00080008d2ec [.rdata] A: %s 3
+0x00080008d2f8 [.rdata] A: PGDevice::requestIOFeedback() pcRB:%p failed
+0x00080008d328 [.rdata] A: PGDevice::requestIOKeepAlive() no free-irp found
+0x00080008d360 [.rdata] A: out of sync during start %d errors
+0x00080008d388 [.rdata] A: isocReadCompleteFeedback
+0x00080008d3a4 [.rdata] A: %s 4
+0x00080008d3b0 [.rdata] A: isocReadCompleteFeedback-ISOC_FEEDBACK_MAX_ERR
+0x00080008d3e0 [.rdata] A: ISOC FEEDBACK CALLBACK to late current:%d diff:%d NTF:%d lostFrames:%d
+0x00080008d428 [.rdata] A: initNextTransactionFeedback
+0x00080008d444 [.rdata] A: %s 5
+0x00080008d450 [.rdata] A: initNextTransactionKeepAlive CALLBACK to late current:%d diff:%d NTF:%d lostFrames:%d
+0x00080008d4a8 [.rdata] A: initNextTransactionKeepAlive
+0x00080008d4c8 [.rdata] A: PGDevice::onSetPerformanceData:%d / %d
+0x00080008d4f0 [.rdata] A: PGDevice::onHardwareDeviceFailure - ignore during installation
+0x00080008d5d8 [.rdata] A: PGDevice::WM8776SetDefault codec out of range %d
+0x00080008d6b8 [.rdata] A: PGDevice::WM8776SetDefault register out of range %d
+0x00080008d6f0 [.rdata] A: PGDevice::WM8776SetDefault value out of range %08X
+0x00080008d728 [.rdata] A: PGDevice::WM8776Write codec out of range %d
+0x00080008d758 [.rdata] A: PGDevice::WM8776Write register out of range %d
+0x00080008d788 [.rdata] A: PGDevice::WM8776Write value out of range %08X
+0x00080008d7b8 [.rdata] A: PGDevice::WM8776Get %d,%d - not loaded
+0x00080008d888 [.rdata] A: PGDevice::WM8776Set %d,%d - not loaded
+0x00080008d958 [.rdata] A: PGDevice::WM8776Get codec out of range %d
+0x00080008d988 [.rdata] A: PGDevice::WM8776Get register out of range %d
+0x00080008d9b8 [.rdata] A: PGDevice::WM8776Set codec out of range %d
+0x00080008d9e8 [.rdata] A: PGDevice::WM8776Set register out of range %d
+0x00080008da18 [.rdata] A: onAjInPipeHalted
+0x00080008da2c [.rdata] A: %s 6
+0x00080008da38 [.rdata] A: PGDevice::rtsPrepareService mbDeviceHardwareFailure
+0x00080008da70 [.rdata] A: PGDevice::onAjInPipeHalted isStreamingStarted(this):%d mbDeviceHardwareFailure:%d
+0x00080008dac8 [.rdata] A: PGDevice::rtsPrepareService mRtsCurrentFrame is -1
+0x00080008db00 [.rdata] A: PGDevice::rtsPrepareService streaming not started or suspended
+0x00080008db40 [.rdata] A: Found File to attach
+0x00080008db58 [.rdata] A: mStreamingParams.mUSBHeartBeatTimeMS changed to :%d(%d) MS
+0x00080008db98 [.rdata] A: mStreamingParams.mUSBHeartBeatTimeMS changed to :%d(%d) MS
+0x00080008dbd8 [.rdata] A: mStreamingParams.mStreamingOMax changed to :%d
+0x00080008dc08 [.rdata] A: rtsServiceBulkOutBulkIn - pContext is NULL
+0x00080008dc40 [.rdata] A: rtsServiceBulkOutBulkIn - self->rtsPrepareService(&pAudioSMIn) failed
+0x00080008dc88 [.rdata] A: PGDevice::rtsProcessBulkIn() pAudioBulkIRP is NULL
+0x00080008dcc0 [.rdata] A: *************** rtsProcessBulkIn iProcessBlockUntil == BULK_AUDIO_PACKETS && pAudioBulkIRP->mProcessedBlockA == 0
+0x00080008dd38 [.rdata] A: rtsProcessBulkOutMIDI iUSBFramesAhead < 0 (%d)
+0x00080008dd68 [.rdata] A: ASSERT processedBlock:%d blockMin:%d
+0x00080008dd90 [.rdata] A: ALERT mRtsBulkOutFramesPerBlock==0
+0x00080008ddb8 [.rdata] A: PGDevice::rtsProcessBulkOut() pAudioBulkIRP is NULL
+0x00080008ddf0 [.rdata] A: *************** rtsProcessBulkOut: iProcessBlockUntil == BULK_AUDIO_PACKETS && pAudioBulkIRP->mProcessedBlockA == 0
+0x00080008de70 [.rdata] A: Error: PGDevice::rtsProcessVirtualWdmIO called with %d frames.
+0x00080008deb0 [.rdata] A: !pcFile || !pcFile->m_bIsFileReady
+0x00080008dee0 [.rdata] A: PGDevice::rtsProcessIsocOutDirect numAudioFramesProcessed is 0
+0x00080008df20 [.rdata] A: PGDevice::rtsIsocInputRegular
+0x00080008df40 [.rdata] A: rtsIsocInputRegular
+0x00080008df58 [.rdata] A: PGDevice::rtsIsocInput
+0x00080008df70 [.rdata] A: rtsIsocInputElektron ISOC mIsocInNumErrors:%d > MAX:%d
+0x00080008dfa8 [.rdata] A: PGDevice::rtsIsocInputElektron
+0x00080008dfc8 [.rdata] A: PGDevice::rtsProcessIsocIn: no isoc to process
+0x00080008dff8 [.rdata] A: PGDevice::rtsProcessIsocIn: pUrb is NULL
+0x00080008e030 [.rdata] A: rtsProcessIsocIn iPossibleFrames is 0 while completed cur:%d start:%d proc:%d
+0x00080008e080 [.rdata] A: PGDevice::rtsProcessIsocInWithRB: pUrb is NULL
+0x00080008e0b0 [.rdata] A: PGDevice::rtsProcessIsocInWithRBElektron: pUrb is NULL
+0x00080008e0f0 [.rdata] A: PGDevice::isDevicePresent mDeviceHardwareFailureStatus==STATUS_NO_SUCH_DEVICE
+0x00080008e140 [.rdata] A: PGDevice::isDevicePresent USB Device seems to be gone
+0x00080008e180 [.rdata] A: PGDevice::checkDeviceConnected - readDeviceDescriptor ntStatus:%08X
+0x00080008e1c8 [.rdata] A: mUs3xxData.swStartCplState
+0x00080008e1e8 [.rdata] A: Switches changed to:%02X
+0x00080008e208 [.rdata] A: open cpl released
+0x00080008e220 [.rdata] A: elapsed millis:%d
+0x00080008e238 [.rdata] A: open cpl BSTC_OpenCPL
+0x00080008e250 [.rdata] A: open cpl pressed
+0x00080008e268 [.rdata] A: open cpl armed
+0x00080008e278 [.rdata] A: tascam_open_cpl_countdown
+0x00080008e298 [.rdata] A: ...ignore some switches...
+0x00080008e2b8 [.rdata] A: US366 SWITCHES
+0x00080008e2c8 [.rdata] A: PGDevice::us366Mixer_4CH mDeviceData.mOuts.mSWChannels is:%d
+0x00080008e308 [.rdata] A: PGDevice::us366Mixer_6CH mDeviceData.mOuts.mSWChannels is:%d
+0x00080008e348 [.rdata] A: PGDevice::us366Mixer_2CH mDeviceData.mOuts.mSWChannels is:%d
+0x00080008e388 [.rdata] A: !pcFile || !pcFile->m_bIsFileReady
+0x00080008e3b0 [.rdata] A: PGDevice::us3xxMixerEff_READ
+0x00080008e3d0 [.rdata] A: ... modified premixer
+0x00080008e3e8 [.rdata] A: ... modified mixer data
+0x00080008e408 [.rdata] A: send effect off
+0x00080008e420 [.rdata] A: send effect on...
+0x00080008e438 [.rdata] A: send effect changed...
+0x00080008e450 [.rdata] A: dyn effect switched within limiter / lowcut
+0x00080008e480 [.rdata] A: dyn effect off
+0x00080008e490 [.rdata] A: dyn effect on...
+0x00080008e4a8 [.rdata] A: dyn effect changed...but on-off stage is skipped
+0x00080008e4e0 [.rdata] A: dyn effect changed...
+0x00080008e4f8 [.rdata] A: StereoMix <-> Multitrack changed
+0x00080008e520 [.rdata] A: wValue :%04X wIndex:%04X
+0x00080008e540 [.rdata] A: US1200/UH7000 stereo mix mode
+0x00080008e560 [.rdata] A: +writeUC3UserFlash at %08X
+0x00080008e580 [.rdata] A: +wrong address
+0x00080008e590 [.rdata] A: ...write at %08X %p
+0x00080008e5a8 [.rdata] A: ...write failed at %08X
+0x00080008e5c8 [.rdata] A: ...read from %08X %p %d
+0x00080008e5e8 [.rdata] A: ...read failed at %08X len:%08X
+0x00080008e610 [.rdata] A: -writeUC3UserFlash
+0x00080008e628 [.rdata] A: +readUC3UserFlash from %08X
+0x00080008e648 [.rdata] A: +wrong address
+0x00080008e658 [.rdata] A: ...read from %08X %p %d
+0x00080008e678 [.rdata] A: ...read failed at %08X len:%08X
+0x00080008e6a0 [.rdata] A: -readUC3UserFlash
+0x00080008e6b8 [.rdata] A: PGDevice::setElektronChannelMap
+0x00080008e6e0 [.rdata] A: ...no changes
+0x00080008e6f0 [.rdata] A:  %2d in:%02X out:%02X
+0x00080008e708 [.rdata] A: Write Analog4 ChannelMapIn:%16llX length:%d bytes
+0x00080008e740 [.rdata] A: Write Analog4 ChannelMapOut:%16llX length:%d bytes
+0x00080008e778 [.rdata] A: PGDevice::setElektronConfigAndChannelMap
+0x00080008e7a8 [.rdata] A: ...selected configuration seem not to be available
+0x00080008e7e0 [.rdata] A: ...config changed
+0x00080008e7f8 [.rdata] A: PGDevice::getElektronConfigAndChannelMap
+0x00080008e830 [.rdata] A: PGDevice::onCompletedInput : calling m_cKernelDevice.onStreamingDone(); 
+0x00080008e880 [.rdata] A: PGDevice::onCompletedOutput : calling m_cKernelDevice.onStreamingDone(); 
+0x00080008e8d0 [.rdata] A: PGDevice::onCompletedFeedback : calling m_cKernelDevice.onStreamingDone(); 
+0x00080008e920 [.rdata] A: PGDevice::onCompletedKeepAlive : calling m_cKernelDevice.onStreamingDone(); 
+0x00080008e970 [.rdata] A: PGDevice::onFramepatternLocked
+0x00080008e990 [.rdata] A: MsgFunction_StreamingModeChanged
+0x00080008e9b8 [.rdata] A: MsgFunction_StreamingModeChanged
+0x00080008e9e0 [.rdata] A: MsgFunction_StreamingModeChanged
+0x00080008ea08 [.rdata] A: MsgFunction_StreamingModeChanged
+0x00080008ea30 [.rdata] A: MsgFunction_StreamingModeChanged
+0x00080008ea58 [.rdata] A: MsgFunction_StreamingModeChanged
+0x00080008ea80 [.rdata] A: MsgFunction_StreamingModeChanged
+0x00080008eaa8 [.rdata] A: MsgFunction_StreamingModeChanged
+0x00080008ead0 [.rdata] A: STREAMING MODE CHANGED
+0x00080008eae8 [.rdata] A: FrameDiffCounter *mpStreamingOutMax(%d) changed(or init)
+0x00080008eb28 [.rdata] A: FrameDiffCounter mLastOut(%d) changed to numFrames(%d)
+0x00080008eb60 [.rdata] A: FrameDiffCounter limits: %d to %d
+0x00080008eb88 [.rdata] A: FrameDiffCounter detected expected state. reset counters.
+0x00080008ebc8 [.rdata] A: MUST RESTART (hit low) 
+0x00080008ebe8 [.rdata] A: MUST RESTART (exceeded low) 
+0x00080008ec08 [.rdata] A: MUST RESTART (hit high) 
+0x00080008ec28 [.rdata] A: MUST RESTART (exceeded high) 
+0x00080008ec48 [.rdata] A: resolution == 24
+0x00080008ec70 [.rdata] A: PGDevice::irqlOnStreamBroken from %s
+0x00080008eca0 [.rdata] A: PGDevice::irqlOnStreamBroken() - IRQ Level %d below DISPATCH_LEVEL
+0x00080008ece8 [.rdata] A: PGDevice::irqlOnStreamBroken
+0x00080008ed08 [.rdata] A: PGDevice::setStreamingStarted to %d from %s. Count:%d
+0x00080008ed40 [.rdata] A: PGDevice::setStreamingStarted 0
+0x00080008ed60 [.rdata] A: PGDevice::stopStream called from %s
+0x00080008ed88 [.rdata] A: PGDevice::stopStream
+0x00080008eda0 [.rdata] A: PGDevice::stopStreaming() - invalid IRQ Level %d
+0x00080008edd8 [.rdata] A: requestIsocIn m_pcInPipeIsoc is NULL
+0x00080008ee00 [.rdata] A: PGDevice::requestIsocIn() no free-irp found
+0x00080008ee30 [.rdata] A: requestIsocInElektron InPipe or Handle is NULL
+0x00080008ee60 [.rdata] A: PGDevice::requestIsocInElektron() no free-irp found
+0x00080008ee98 [.rdata] A: requestIsocOut_Only m_pcOutPipe is NULL
+0x00080008eec8 [.rdata] A: PGDevice::requestIsocOut_Only() no free-irp found
+0x00080008ef00 [.rdata] A: requestIsocOut m_pcOutPipe is NULL
+0x00080008ef28 [.rdata] A: PGDevice::requestIsocOut() no free-irp found
+0x00080008ef60 [.rdata] A: initNextTransactionIn to late current:%d diff:%d NTF:%d lostFrames:%d
+0x00080008efa8 [.rdata] A: initNextTransactionInRegular
+0x00080008efc8 [.rdata] A: initNextTransactionInRegular
+0x00080008eff0 [.rdata] A: initNextTransactionIn to late current:%d diff:%d NTF:%d lostFrames:%d
+0x00080008f038 [.rdata] A: initNextTransactionInElektron
+0x00080008f058 [.rdata] A: initNextTransactionInElektron
+0x00080008f078 [.rdata] A: PGDevice::suspendStreaming() - invalid IRQ Level %d
+0x00080008f0b0 [.rdata] A: PGDevice::suspendStreaming
+0x00080008f0d0 [.rdata] A: PGDevice::stopAudioRequests
+0x00080008f0f0 [.rdata] A: PGDevice::stopAudioRequests countUsed:%d
+0x00080008f120 [.rdata] A: ...pending isoc countUsed:%d
+0x00080008f140 [.rdata] A: PGDeviceFile::~PGDeviceFile mpNext is :%p
+0x00080008f170 [.rdata] A: PGDeviceFile::triggerSync !pXSharedMemory
+0x00080008f1a0 [.rdata] A: PGDeviceFile::setSynchronized - pXSharedMemory is NULL
+0x00080008f1d8 [.rdata] A: PGDeviceFile::rtsAttach rtsFramePosIn:%d mTriggerFrames:%d
+0x00080008fc10 [.rdata] A: FPO frame not aligned - received %d bytes
+0x00080008fc40 [.rdata] A: PGFramePatternObserver::isocReadCompleteRegular repair len:%d expected frames:%d new:%d
+0x00080008fca0 [.rdata] A: FramePattern Locked - reset nErrorCounter
+0x00080008fcd0 [.rdata] A: PGFramePatternObserver::isocReadCompleteElektron1 repair len:%d expected frames:%d new:%d
+0x00080008fd30 [.rdata] A: FramePattern Locked - reset nErrorCounter
+0x00080008fd60 [.rdata] A: PGFramePatternObserver::readCompleteElektron2 - Alert: pRB(%p)->mpData is NULL mbCanceled:%d
+0x00080008fdc0 [.rdata] A: FramePattern Locked - reset nErrorCounter
+0x00080008fdf0 [.rdata] A: FEEDBACK FramePattern Lost Sync
+0x00080008fe20 [.rdata] A: mFeedbackInPosToFix:%d - not possible with:%d lBase:%d uBaseExpectedLength:%d
+0x00080008fe70 [.rdata] A: mFeedbackInPosToFix:%d with:%d
+0x00080008fe90 [.rdata] A: FEEDBACK FramePattern Locked
+0x00080008feb8 [.rdata] A: PGIsocRB::initForStream -  not initialized
+0x00080008fee8 [.rdata] A: ...found pending PGIsocRB
+0x00080008ff08 [.rdata] A: Midi Device
+0x00080008ff18 [.rdata] A: MidiSubDevice::onPnpIrp
+0x00080008ff30 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x00080008ff58 [.rdata] A: ...REMOVE MIDI
+0x00080008ff68 [.rdata] A: ID01
+0x00080008ff70 [.rdata] A: MidiSubDevice::doProcessPnPIrp - IRP_MN_QUERY_DEVICE_RELATIONS
+0x00080008ffb0 [.rdata] A: MidiSubDevice::EventHandler_PowerOff
+0x00080008ffd8 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x000800090000 [.rdata] A: MidiSubDevice::onInternalIrp
+0x000800090020 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x000800090048 [.rdata] A: MidiSubDevice::onInternalIrp
+0x000800090068 [.rdata] A: ALERT %s ...SubDevice is in surprise removal state
+0x0008000900a0 [.rdata] A: MidiSubDevice::onInternalIrp
+0x0008000900c0 [.rdata] A: ALERT %s ...STATUS_POWER_STATE_INVALID
+0x0008000900e8 [.rdata] A: MidiSubDevice::onInternalIrp
+0x000800090108 [.rdata] A: ALERT %s ...STATUS_INVALID_DEVICE_STATE
+0x000800090138 [.rdata] A: MidiSubDevice::onInternalIrp
+0x000800090158 [.rdata] A: ALERT inf %s : this != m_pKernelDevice->m_pMidiDeviceSubDev
+0x0008000901a0 [.rdata] A: PGKernelDevice::mutexAcquire
+0x0008000901c0 [.rdata] A: +%s by %p %s locked by:%s
+0x0008000901e0 [.rdata] A: PGKernelDevice::mutexAcquire
+0x000800090200 [.rdata] A: %s (%s) - Mutex appears to be locked by:%s. i'm waiting...
+0x000800090240 [.rdata] A: PGKernelDevice::mutexAcquire
+0x000800090260 [.rdata] A: %s (%s) - done waiting
+0x000800090278 [.rdata] A: PGKernelDevice::mutexAcquire
+0x000800090298 [.rdata] A: -%s by %p %s
+0x0008000902a8 [.rdata] A: PGKernelDevice::mutexRelease
+0x0008000902c8 [.rdata] A: +%s by %p %s locked by:%s
+0x0008000902e8 [.rdata] A: PGKernelDevice::mutexRelease
+0x000800090308 [.rdata] A: ALERT %s mMutex.mpszLockedBy(%s) != pszWho(%s)
+0x000800090338 [.rdata] A: PGKernelDevice::mutexRelease
+0x000800090358 [.rdata] A: -%s by %p %s
+0x000800090368 [.rdata] A: KeDispatchLock::lock
+0x000800090380 [.rdata] A: ERROR %s - pKDEV is NULL
+0x0008000903a0 [.rdata] A: KeDispatchLock::lock
+0x0008000903b8 [.rdata] A: ERROR %s - already locked by:%s, called by:%s
+0x0008000903e8 [.rdata] A: KeDispatchLock::lock
+0x000800090400 [.rdata] A: ASSERT %s - IRQ Level is:%d caller:%s
+0x000800090428 [.rdata] A: CreateFile Name: %ws
+0x0008000904b0 [.rdata] A: MainThread:%p
+0x0008000904c0 [.rdata] A: ERROR: PGKernelDevice::registerStreamingDoneWork already contains mStreamingDoneCode:%d from :s
+0x000800090528 [.rdata] A: ....new is mStreamingDoneCode:%d from :s
+0x000800090558 [.rdata] A: PGKernelDevice::onStreamingDone
+0x000800090580 [.rdata] A: PGKernelDevice::onStreamingDone mStreamingDoneCode:%d from :%s
+0x0008000905c0 [.rdata] A: PGKernelDevice::abortPipes
+0x0008000905e0 [.rdata] A: ....has digital
+0x0008000905f8 [.rdata] A: ...PTAJRQ_INPUT_SELECT_REQ returned %08X data:%02X
+0x000800090630 [.rdata] A: ....digital lock detected
+0x000800090650 [.rdata] A: ....digital lock at %d Hz
+0x000800090670 [.rdata] A: ...for descriptor update
+0x000800090690 [.rdata] A: USB: Configuration failed %08X
+0x0008000906b0 [.rdata] A: mMainThreadWin is now:%p
+0x0008000906d0 [.rdata] A: PGKernelDevice::onIdle
+0x0008000906e8 [.rdata] A: ALERT !! %s MUST run in MainThread
+0x000800090710 [.rdata] A: PGKernelDevice::onInit
+0x000800090728 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x0008000907c8 [.rdata] A: mDriverSetupActive:%d
+0x000800090810 [.rdata] A: ...FirmwareUpdaterOpen is %d
+0x000800090830 [.rdata] A: PGKernelDevice::queryControllerInterface() m_cBusInterface0.BusContext already known
+0x000800090888 [.rdata] A: IRP_MN_REMOVE_DEVICE
+0x0008000908a0 [.rdata] A: PGKernelDevice::handlePnpRemove
+0x0008000908c0 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x0008000908e8 [.rdata] A: PGKernelDevice::finalize
+0x000800090908 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x000800090930 [.rdata] A: PGKernelDevice::onPnpIrp
+0x000800090950 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x000800090978 [.rdata] A: IRP_MN_SURPRISE_REMOVAL
+0x000800090998 [.rdata] A: SURPRISE_REMOVE exit status:%08X
+0x0008000909c0 [.rdata] A: **IRP_MN_REMOVE_DEVICE**
+0x0008000909e0 [.rdata] A: IRP_MN_STOP_DEVICE
+0x0008000909f8 [.rdata] A: IRP_MN_STOP_DEVICE
+0x000800090a10 [.rdata] A: IRP_MN_QUERY_DEVICE_RELATIONS Setup:%d
+0x000800090a88 [.rdata] A: ...No MIDI
+0x000800090a98 [.rdata] A: ...No Subdevices - mDriverSetupActive is true
+0x000800090ac8 [.rdata] A: PGKernelDevice::ProcessPnPIRP - IRP_MN_QUERY_DEVICE_RELATIONS
+0x000800090b08 [.rdata] A: PGKernelDevice::onCreate
+0x000800090b28 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x000800090b50 [.rdata] A: PGKernelDevice::onCreate
+0x000800090b70 [.rdata] A: ALERT %s called while power down
+0x000800090b98 [.rdata] A: PGKernelDevice::onCreate
+0x000800090bb8 [.rdata] A: ALERT %s called while !m_pcDevice
+0x000800090be0 [.rdata] A: PGKernelDevice::onCreate
+0x000800090c00 [.rdata] A: ALERT %s called while !canAcceptIoRequests()
+0x000800090c30 [.rdata] A: PGKernelDevice::onCreate
+0x000800090c50 [.rdata] A: ALERT %s called while in Firmware Update Mode
+0x000800090c80 [.rdata] A: PGKernelDevice::onCreate
+0x000800090ca0 [.rdata] A: %s allow Firmware Update
+0x000800090cc0 [.rdata] A: PGKernelDevice::onCreate
+0x000800090ce0 [.rdata] A: %s driver opened
+0x000800090cf8 [.rdata] A: PGKernelDevice::onCreate
+0x000800090d18 [.rdata] A: %s mpDriverSM->fileCreate() FAILED
+0x000800090d40 [.rdata] A: PGKernelDevice::onCreate
+0x000800090d60 [.rdata] A: %s only control files allowed ( or generic device )
+0x000800090d98 [.rdata] A: PGKernelDevice::onCreate
+0x000800090db8 [.rdata] A: %s memoryAlloc(sizeof(KeFile)) returned NULL
+0x000800090de8 [.rdata] A: Create IO(plugin) File
+0x000800090e00 [.rdata] A: PGKernelDevice::onCreate
+0x000800090e20 [.rdata] A: %s unknown file type
+0x000800090e38 [.rdata] A: PGKernelDevice::onClose
+0x000800090e50 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x000800090e78 [.rdata] A: Closing Generic File
+0x000800090e90 [.rdata] A: PGKernelDevice::onPowerIrp
+0x000800090eb0 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x000800090ed8 [.rdata] A: PoCallDriver(m_pLowerDriver, pIrp) returned 0x%08X
+0x000800090f10 [.rdata] A: PGKernelDevice::onInternalIrp
+0x000800090f30 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x000800090f58 [.rdata] A: PGKernelDevice::onInternalIrp
+0x000800090f78 [.rdata] A: ALERT %s called while device is marked as removed
+0x000800090fb0 [.rdata] A: ALERT PGIOCTL_GENERIC_REQUEST Cannot accept request :%08X
+0x000800090ff0 [.rdata] A: ALERT PGIOCTL_GET_IS_USB2_DEVICE Cannot accept request :%08X
+0x000800091030 [.rdata] A: ALERT PGIOCTL_GET_DEVICE_CONTROLS Cannot accept request :%08X
+0x000800091070 [.rdata] A: ALERT PGIOCTL_SET_DEVICE_CONTROLS Cannot accept request :%08X
+0x0008000910b0 [.rdata] A: ALERT PGIOCTL_SETUSB2HUBCONNECTED Cannot accept request :%08X
+0x0008000910f0 [.rdata] A: ALERT PGIOCTL_READ_INTERFACE_VERSION Cannot accept request :%08X
+0x000800091138 [.rdata] A: ALERT PGIOCTL_READ_DRIVER_VERSION Cannot accept request :%08X
+0x000800091178 [.rdata] A: ALERT PGIOCTL_DISPATCH Cannot accept request :%08X
+0x0008000911b0 [.rdata] A: ALERT PGIOCTL_REGISTER_THREADED_CLIENT_AUDIO Cannot accept request :%08X
+0x000800091200 [.rdata] A: ALERT PGIOCTL_REGISTER_THREADED_CLIENT_NOTIFICATION Cannot accept request :%08X
+0x000800091250 [.rdata] A: PGIOCTL_DISPATCH size mismatch. expected:%d given:%d
+0x000800091288 [.rdata] A: ALERT PGIOCTL_DISPATCH_STREAMING Cannot accept request :%08X
+0x0008000912c8 [.rdata] A: PGIOCTL_STD_VENDOR_REQUEST deviceRequest returned:%08X
+0x000800091300 [.rdata] A: PGIOCTL_DISPATCH_STREAMING size mismatch. expected:%d given:%d
+0x000800091340 [.rdata] A: ALERT PGIOCTL_STD_VENDOR_REQUEST Cannot accept request :%08X
+0x000800091380 [.rdata] A: Error: sPGIOCTL_STD_VENDOR_REQUEST STATUS_INVALID_PARAMETER_3 uBufferLength:%d VENDOR_OR_CLASS_REQUEST:%d
+0x0008000913f0 [.rdata] A: pIrp->IoStatus.Information > uBufferLength uUserLength:%08X uBufferLength:%08X sizeof(VENDOR_OR_CLASS_REQUEST):%08X
+0x000800091468 [.rdata] A: ALERT PGIOCTL_SET_CHANNELS Cannot accept request :%08X
+0x0008000914a0 [.rdata] A: ALERT PGIOCTL_VENDOR_ASYNC_TRIGGER_OUT Cannot accept request :%08X
+0x0008000914e8 [.rdata] A: ALERT PGIOCTL_VENDOR_ASYNC_OPEN_ Cannot accept request :%08X
+0x000800091528 [.rdata] A: ALERT PGIOCTL_CYCLE_PORT Cannot accept request :%08X
+0x000800091560 [.rdata] A: ALERT PGIOCTL_VENDOR_ASYNC_TRIGGER_IN Cannot accept request :%08X
+0x0008000915a8 [.rdata] A: PGIOCTL_CYCLE_PORT
+0x0008000915c0 [.rdata] A: PGIOCTL_VENDOR_ASYNC_OPEN pInputBuffer:%p uInputBufferLength:%d pBuffer:%p uBufferLength:%d
+0x000800091620 [.rdata] A: ALERT PGIOCTL_TRANSMIT_STREAM_INFO_STRUCT ( attach) Cannot accept request :%08X
+0x000800091670 [.rdata] A: ENTER PGIOCTL_CYCLE_PORT
+0x000800091690 [.rdata] A: LEAVE PGIOCTL_CYCLE_PORT
+0x0008000916b0 [.rdata] A: ALERT PGIOCTL_PREPARE_FWUPDATE_FIRMWARE Cannot accept request :%08X
+0x0008000916f8 [.rdata] A: PGIOCTL_PREPARE_FWUPDATE_FIRMWARE
+0x000800091720 [.rdata] A: ALERT PGIOCTL_PREPARE_FWUPDATE_DESCRIPTOR Cannot accept request :%08X
+0x000800091768 [.rdata] A: PGIOCTL_PREPARE_FWUPDATE_DESCRIPTOR
+0x000800091790 [.rdata] A: ALERT PGIOCTL_WRITE_UC3_USER_FLASH_UC3 Cannot accept request :%08X
+0x0008000917d8 [.rdata] A: ALERT PGIOCTL_COUNT_CLIENTS Cannot accept request :%08X
+0x000800091810 [.rdata] A: ALERT PGIOCTL_READ_UC3_USER_FLASH_UC3 Cannot accept request :%08X
+0x000800091858 [.rdata] A: ALERT PGIOCTL_SET_CLIENT_PID Cannot accept request :%08X
+0x000800091898 [.rdata] A: ALERT PGIOCTL_HID_GET Cannot accept request :%08X
+0x0008000918d0 [.rdata] A: ALERT PGIOCTL_COUNT_OTHER_CLIENT_WITH_PID Cannot accept request :%08X
+0x000800091918 [.rdata] A: ALERT PGIOCTL_SEND_CPORT Cannot accept request :%08X
+0x000800091950 [.rdata] A: ALERT PGIOCTL_READ_AJDATA Cannot accept request :%08X
+0x000800091988 [.rdata] A: ALERT PGIOCTL_WRITE_AJDATA Cannot accept request :%08X
+0x0008000919c0 [.rdata] A: ALERT PGIOCTL_READ_LEVELINFO Cannot accept request :%08X
+0x000800091a00 [.rdata] A: ALERT PGIOCTL_READ_LEVELINFO_EXTENDED1 Cannot accept request :%08X
+0x000800091a48 [.rdata] A: ALERT PGIOCTL_LEVELINFOEX_READ Cannot accept request :%08X
+0x000800091a88 [.rdata] A: ReadMixerData uBufferLength:%d != sizeof(US3xx_UI):%d
+0x000800091ac0 [.rdata] A: ALERT PGIOCTL_US3XX_READ_MIXERSTUFF Cannot accept request :%08X
+0x000800091b00 [.rdata] A: ALERT PGIOCTL_US3XX_WRITE_MIXERSTUFF Cannot accept request :%08X
+0x000800091b48 [.rdata] A: WriteMixerData uBufferLength:%d != sizeof(US3xx_UI):%d
+0x000800091b80 [.rdata] A: ALERT PGIOCTL_LEVELINFOEX_ATTACH Cannot accept request :%08X
+0x000800091bc0 [.rdata] A: PGIOCTL_IoInvalidateDeviceRelations mDriverSetupActive:%d
+0x000800091c00 [.rdata] A: PGKernelDevice::PwrPowerIrp_CompletionToD0
+0x000800091c30 [.rdata] A: PGKernelDevice::PwrSetDevicePowerState
+0x000800091c58 [.rdata] A: ...get device descriptor returned %08X
+0x000800091c80 [.rdata] A: USB: Hide MIDI Interface
+0x000800091ca0 [.rdata] A: Create MME Device
+0x000800091cb4 [.rdata] A: ID01
+0x000800091cc0 [.rdata] A: DYNACORD USB-AUDIO
+0x000800091cd8 [.rdata] A: Create VWDM Device index:%d
+0x000800091cf8 [.rdata] A: VC_%d
+0x000800091d00 [.rdata] A: NOT_PRESENT
+0x000800091d0c [.rdata] A: %s%d
+0x000800091d14 [.rdata] A: %s %d
+0x000800091d20 [.rdata] A: before IoCallDriver cycle port
+0x000800091d40 [.rdata] A: IoCallDriver cycle port returned :%08X
+0x000800091d90 [.rdata] A: PGKernelDevice::selectConfiguration - STATUS_INVALID_DEVICE_STATE
+0x000800091e08 [.rdata] A: Select configuration failed - ntStatus:%08X USBDStatus:%08X
+0x000800091e48 [.rdata] A: m_pcDevice->mInterruptAudioIn.mpPipe:%p
+0x000800091e78 [.rdata] A: m_pcDevice->isPloytecBulkDevice()
+0x000800091ea0 [.rdata] A: m_pcDevice->m_pcOutInterface
+0x000800091ec0 [.rdata] A: m_pcDevice->m_pcOutInterface (alt)
+0x000800091ee8 [.rdata] A: IntEP found IF:%d alt:%d epAddr:%d id:%d maxpacket:%d
+0x000800091f20 [.rdata] A: m_pcDevice->m_pcBulkOutPipe:%p
+0x000800091f40 [.rdata] A: m_pcDevice->m_pcOutPipeKeepAlive:%p
+0x000800091f68 [.rdata] A: IF:%d alt:%d epAddr:%d id:%d maxpacket:%d
+0x000800091f98 [.rdata] A: m_pcDevice->mInterruptAudioOut.mpPipe:%p
+0x000800091fc8 [.rdata] A: m_pcDevice->mInterruptAudioIn.mpPipe:%p
+0x000800091ff8 [.rdata] A: PGKernelDevice::selectConfiguration
+0x000800092020 [.rdata] A: %s StreamingMode Int detected
+0x000800092040 [.rdata] A: PGKernelDevice::selectConfiguration
+0x000800092068 [.rdata] A: %s StreamingMode Isoc detected
+0x000800092088 [.rdata] A: ...try interrupt pipe:%p
+0x0008000920a8 [.rdata] A: calling xmos get frequency
+0x0008000920c8 [.rdata] A: ...xmos get frequency returns:%08X
+0x0008000920f0 [.rdata] A: deviceRequest returned %08X freq:%d
+0x000800092118 [.rdata] A: calling set frequency with clock source id
+0x000800092148 [.rdata] A: ...set frequency returns:%08X
+0x000800092168 [.rdata] A:    deviceRequest Callresult:%08X iRetry:%d URB-status:%08X
+0x0008000921a8 [.rdata] A: RESET REQUEST TO DEVICE - from ASIO
+0x0008000921d0 [.rdata] A: ALERT: pUrb->UrbControlVendorClassRequest.TransferBufferLength(%d) > uLength(%d)
+0x000800092228 [.rdata] A: PGKernelDevice::isocReadComplete !m_bStreamingStarted
+0x000800092260 [.rdata] A: PGKernelDevice::isocReadCompleteRegular
+0x000800092288 [.rdata] A: isocReadCompleteRegular
+0x0008000922a0 [.rdata] A: STOPPING due to URBStatus:%08X
+0x0008000922c0 [.rdata] A: PGKernelDevice::isocReadCompleteRegular-2
+0x0008000922f0 [.rdata] A: PGKernelDevice::isocReadCompleteRegular
+0x000800092318 [.rdata] A: STOPPING due to URBStatus:%08X
+0x000800092338 [.rdata] A: PGKernelDevice::isocReadCompleteRegular-3
+0x000800092368 [.rdata] A: PGKernelDevice::isocReadCompleteRegular
+0x000800092390 [.rdata] A: PGKernelDevice::isocReadComplete ignore ISOC-RB started:%d hw-error:%d suspended:%d
+0x0008000923e8 [.rdata] A: STOPPING due to URBStatus:%08X
+0x000800092408 [.rdata] A: result..0x%08X
+0x000800092418 [.rdata] A: PGKernelDevice::enableDeviceInterface
+0x000800092440 [.rdata] A: Isoc Read Completion Unsuccess Status:%08X Cancel:%d URBStat:%08X URBFlags:%08X
+0x000800092498 [.rdata] A: PGKernelDevice::isocReadCompleteElektron-1
+0x0008000924c8 [.rdata] A: isocReadCompleteElektron
+0x0008000924e8 [.rdata] A: PGKernelDevice::isocReadCompleteElektron-2
+0x000800092518 [.rdata] A: PGKernelDevice::isocReadCompleteElektron
+0x000800092548 [.rdata] A: PGKernelDevice::isocWriteComplete_Pure !m_bStreamingStarted
+0x000800092588 [.rdata] A: %s mDeviceLinkUnicodeString is null or empty
+0x0008000925b8 [.rdata] A: PGKernelDevice::enableDeviceInterface
+0x0008000925e0 [.rdata] A: PGKernelDevice::isocWriteComplete_CallbackBased !m_bStreamingStarted
+0x000800092628 [.rdata] A: %s Clear symbolic link
+0x000800092640 [.rdata] A: PGKernelDevice::isocWriteCompleteKeepAlive !m_bStreamingStarted
+0x000800092688 [.rdata] A: retry configuration..0x%08X
+0x0008000926a8 [.rdata] A: startDeviceAfterPowerDown
+0x0008000926c8 [.rdata] A: PGKernelDevice::isocReadFeedbackComplete !m_bStreamingStarted
+0x000800092708 [.rdata] A: PGKernelDevice::isocReadFeedbackComplete
+0x000800092738 [.rdata] A: isocReadFeedbackComplete
+0x000800092758 [.rdata] A: PGKernelDevice::onDoThreadedWork
+0x000800092780 [.rdata] A: DO_WORK_RESTART_STREAM init
+0x0008000927a0 [.rdata] A: DO_WORK_RESTART_STREAM
+0x0008000927b8 [.rdata] A: DO_WORK_RESTART_STREAM done
+0x0008000927d8 [.rdata] A: WORK_CALL_REPLUG
+0x0008000927f0 [.rdata] A: RESET REQUEST TO DEVICE
+0x000800092810 [.rdata] A: ...init recovery
+0x000800092828 [.rdata] A: WORK_INIT_RECOVERY
+0x000800092840 [.rdata] A: WORK_INIT_RECOVERY done
+0x000800092860 [.rdata] A: WORK_STOP_STREAM_AFTER_HW_ERROR
+0x000800092888 [.rdata] A: WORK_STOP_STREAM_AFTER_HW_ERROR
+0x0008000928a8 [.rdata] A: PGKernelDevice::onGenericRequest - !pKeFile
+0x0008000928d8 [.rdata] A: PGKernelDevice::onGenericRequest - !pBuffer 
+0x000800092908 [.rdata] A: PGKernelDevice::handleStreamBroken
+0x000800092930 [.rdata] A: PGKernelDevice::onGenericRequest - pBuffer->mSize(%d) != sizeof(PtIOCTL)(%d)
+0x000800092980 [.rdata] A: PGKernelDevice::dispatchHandleStreamBroken
+0x0008000929b0 [.rdata] A: ...m_bSurpriseRemovalCalled
+0x0008000929d0 [.rdata] A: PGKernelDevice::dispatchHandleStreamBroken
+0x000800092a00 [.rdata] A: WORK_HANDLE_STREAM_BROKEN - device seems to be gone
+0x000800092a38 [.rdata] A: dispatchHandleStreamBroken
+0x000800092a58 [.rdata] A: configureDevice returned %08X
+0x000800092a78 [.rdata] A: WORK_RESUME_MME
+0x000800092a90 [.rdata] A: WORK_RESUME_MME before attachAudioSubDevice at:%d Hz
+0x000800092ac8 [.rdata] A: WORK_RESUME_MME attachAudioSubDevice returned:%d at:%d Hz
+0x000800092b08 [.rdata] A: surpriseRemovalPreparation
+0x000800092b30 [.rdata] A: PGKernelDevice::attachAudioSubDevice
+0x000800092b58 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x000800092b80 [.rdata] A: PGKernelDevice(%p)::attachAudioSubDevice() pMMESubDev:%p index:%d type:%d
+0x000800092bd0 [.rdata] A: PGKernelDevice::attachAudioSubDevice!pMMESubDev->mcAdapterInfo.mPfnDispatch
+0x000800092c20 [.rdata] A: ...MME already started
+0x000800092c38 [.rdata] A: ...attach virtual cable
+0x000800092c58 [.rdata] A: InterlockedExchange(&mMMEActionLock, 0) was 0 - 3
+0x000800092c90 [.rdata] A: Elektron-no config change from mme during attachAudioSubDevice
+0x000800092cd0 [.rdata] A: InterlockedExchange(&mMMEActionLock, 0) was 0 - 3
+0x000800092d08 [.rdata] A: PGKernelDevice::changeConfigWDM
+0x000800092d28 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x000800092d50 [.rdata] A: PGKernelDevice::changeConfigWDM!pMMESubDev->mcAdapterInfo.mPfnDispatch
+0x000800092d98 [.rdata] A: InterlockedExchange(&mMMEActionLock, 0) was 0 - 4
+0x000800092dd0 [.rdata] A: timeout
+0x000800092de0 [.rdata] A: wait for main thread...%d
+0x000800092e00 [.rdata] A: Dispatch_SysControl
+0x000800092e18 [.rdata] A: Dispatch_SysControl
+0x000800092e30 [.rdata] A: %s for AudioSubDevice
+0x000800092e48 [.rdata] A: Dispatch_SysControl
+0x000800092e60 [.rdata] A: %s for MidiSubDevice
+0x000800092e78 [.rdata] A: Dispatch_SysControl
+0x000800092e90 [.rdata] A: %s for KernelDevice
+0x000800092ea8 [.rdata] A: Dispatch_SysControl
+0x000800092ec0 [.rdata] A: ALERT %s with unknown device
+0x000800092ee0 [.rdata] A: Dispatch_Create
+0x000800092ef0 [.rdata] A: Dispatch_Create
+0x000800092f00 [.rdata] A: %s for AudioSubDevice
+0x000800092f18 [.rdata] A: Dispatch_Create
+0x000800092f28 [.rdata] A: %s for MidiSubDevice
+0x000800092f40 [.rdata] A: Dispatch_Create
+0x000800092f50 [.rdata] A: ALERT %s with unknown device
+0x000800092f70 [.rdata] A: Dispatch_Close
+0x000800092f80 [.rdata] A: Dispatch_Close
+0x000800092f90 [.rdata] A: %s for AudioSubDevice
+0x000800092fa8 [.rdata] A: Dispatch_Close
+0x000800092fb8 [.rdata] A: %s for MidiSubDevice
+0x000800092fd0 [.rdata] A: Dispatch_Close
+0x000800092fe0 [.rdata] A: ALERT %s with unknown device
+0x000800093000 [.rdata] A: Dispatch_IOCTL
+0x000800093010 [.rdata] A: Dispatch_IOCTL
+0x000800093020 [.rdata] A: %s for AudioSubDevice
+0x000800093038 [.rdata] A: Dispatch_IOCTL
+0x000800093048 [.rdata] A: %s for MidiSubDevice
+0x000800093060 [.rdata] A: Dispatch_IOCTL
+0x000800093070 [.rdata] A: ALERT %s with unknown device
+0x000800093090 [.rdata] A: Dispatch_ProcessPnPIrp::action::pnp
+0x0008000930b8 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x0008000930e0 [.rdata] A: Dispatch_ProcessPowerIrp::action::power
+0x000800093108 [.rdata] A: Dispatch_InternalDeviceControl::action::internal
+0x000800093140 [.rdata] A: Dispatch_Create::action::create
+0x000800093160 [.rdata] A: Dispatch_Close::action::close
+0x000800093180 [.rdata] A: Dispatch_IOCTL::action::ioctl
+0x0008000931b8 [.rdata] A: 23:01:05
+0x0008000931c8 [.rdata] A: Nov 25 2019
+0x0008000931d8 [.rdata] A: 2.9.95.2
+0x0008000931e8 [.rdata] A: ASIO for DYNACORD USB-AUDIO
+0x000800093208 [.rdata] A: UNLOAD %s (USB) %s built:%s - %s
+0x000800093230 [.rdata] A: 23:01:05
+0x000800093240 [.rdata] A: Nov 25 2019
+0x000800093250 [.rdata] A: 2.9.95.2
+0x000800093260 [.rdata] A: ASIO for DYNACORD USB-AUDIO
+0x000800093280 [.rdata] A: ***** UsbDriver %s (USB) %s built:%s - %s
+0x0008000932b0 [.rdata] A: UsbDriver
+0x0008000935d8 [.rdata] A: PGKernelDevice::_MIDICallFunction_Std
+0x000800093600 [.rdata] A: ALERT: %s called at DPC level
+0x000800093620 [.rdata] A: PGKernelDevice::MIDICallFunction_Dpc
+0x000800093648 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x000800093670 [.rdata] A: PGKernelDevice::MIDICallFunction_Std
+0x000800093698 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x0008000936c0 [.rdata] A: KeDeviceExtension::init
+0x0008000936d8 [.rdata] A: ASSERT PtSubDevice::term() IRQL is %d
+0x000800093700 [.rdata] A: PtSubDevice::term
+0x000800093718 [.rdata] A: PtSubDevice::termSubDevice
+0x000800093738 [.rdata] A: CAUGHT EXCEPTION IN %s()
+0x000800093758 [.rdata] A: PtSubDevice::onPowerIrp
+0x000800093770 [.rdata] A: ALERT !! %s must NOT run in MainThread
+0x0008000937a0 [.rdata] A: clear alt:%d of interface:%d
+0x0008000937c0 [.rdata] A: found clock source id:%d
+0x000800093850 [.rdata] A: HP 1+2
+0x000800093858 [.rdata] A: Out 1+2
+0x000800093860 [.rdata] A: Line
+0x000800093870 [.rdata] A: Out 1+2
+0x000800093878 [.rdata] A: HP 3+4
+0x000800093880 [.rdata] A: In 1+2
+0x000800093888 [.rdata] A: HP 1+2
+0x000800093890 [.rdata] A: Out 1+2
+0x000800093898 [.rdata] A: In 1+2
+0x0008000938a0 [.rdata] A: Out 1+2
+0x0008000938a8 [.rdata] A: In 1+2
+0x0008000938b0 [.rdata] A: Mic.
+0x0008000938b8 [.rdata] A: Line
+0x0008000938c0 [.rdata] A: Phones
+0x0008000938c8 [.rdata] A: Line
+0x0008000938d0 [.rdata] A: Output
+0x0008000938d8 [.rdata] A: Phones
+0x0008000938e4 [.rdata] A: Line
+0x0008000938f0 [.rdata] A: Line
+0x0008000938f8 [.rdata] A: Output
+0x000800093900 [.rdata] A: Input
+0x000800093908 [.rdata] A: Out 1+3 2+4
+0x000800093918 [.rdata] A: In 1+3 2+4
+0x000800093924 [.rdata] A: In 1+2
+0x00080009392c [.rdata] A: In 3+4
+0x000800093934 [.rdata] A: Output
+0x00080009393c [.rdata] A: Input
+0x000800093944 [.rdata] A: S/PDIF
+0x000800093950 [.rdata] A: Line
+0x000800093958 [.rdata] A: Output
+0x000800093964 [.rdata] A: Line
+0x00080009396c [.rdata] A: S/PDIF
+0x000800093974 [.rdata] A: Output
+0x00080009397c [.rdata] A: Analog
+0x000800093988 [.rdata] A: S/PDIF (RCA)
+0x000800093998 [.rdata] A: Analog
+0x0008000939a0 [.rdata] A: S/PDIF (RCA)
+0x0008000939b4 [.rdata] A: Line
+0x0008000939c0 [.rdata] A: Line
+0x0008000939c8 [.rdata] A: Digital
+0x0008000939d0 [.rdata] A: Line
+0x0008000939dc [.rdata] A: Line
+0x0008000939e4 [.rdata] A: Phones
+0x0008000939f0 [.rdata] A: Digital
+0x0008000939f8 [.rdata] A: Monitor
+0x000800093a00 [.rdata] A: Speaker
+0x000800093a08 [.rdata] A: Digital
+0x000800093a10 [.rdata] A: Line
+0x000800093a18 [.rdata] A: Digital
+0x000800093a20 [.rdata] A: Line
+0x000800093a30 [.rdata] A: Monitor
+0x000800093a38 [.rdata] A: Wave
+0x000800093a40 [.rdata] A: Master
+0x000800093a48 [.rdata] A: Wave
+0x000800093a50 [.rdata] A: Wave
+0x000800093a58 [.rdata] A: Output
+0x000800093a60 [.rdata] A: Output
+0x000800093a68 [.rdata] A: Input
+0x000800093a70 [.rdata] A: Output
+0x000800093a78 [.rdata] A: Input
+0x000800093a80 [.rdata] A: Output
+0x000800093a88 [.rdata] A: Line
+0x000800093a90 [.rdata] A: Monitor
+0x000800093a98 [.rdata] A: Wave
+0x000800093aa0 [.rdata] A: Wave
+0x000800093aa8 [.rdata] A: Unknown vendor
+0x000800093ab8 [.rdata] A: USB Device
+0x000800093ac4 [.rdata] A: MBox
+0x000800093ad0 [.rdata] A: miditech
+0x000800093ae0 [.rdata] A: MicFace
+0x000800093ae8 [.rdata] A: Digital Sound Station
+0x000800093b00 [.rdata] A: Audiotrack
+0x000800093b10 [.rdata] A: Maya 5.1 USB
+0x000800093b20 [.rdata] A: TerraTec
+0x000800093b30 [.rdata] A: Aureon 5.1
+0x000800093b40 [.rdata] A: Hercules
+0x000800093b50 [.rdata] A: Muse Pocket
+0x000800093b60 [.rdata] A: buildDummyDescriptor_JCT20Int
+0x000800093b80 [.rdata] A: VENDOR_ICON, P_ROD_ICON_UPORTS6
+0x000800093ba8 [.rdata] A: buildDummyDescriptor_JCT210Int
+0x000800093bc8 [.rdata] A: PROD_PLOYTEC_MANIKIN_CVDAC
+0x000800093be8 [.rdata] A: OVB2 check alternate %d on output
+0x000800093c10 [.rdata] A: found endpoint with %d channels. maxSize:%d calculated:%d
+0x000800093c50 [.rdata] A: MixPre 44100
+0x000800093c60 [.rdata] A: MixPre 48000
+0x000800093c70 [.rdata] A: MixPre 96000
+0x000800093c80 [.rdata] A: MixPre all sample rates
+0x000800093ca0 [.rdata] A: found jct192 or compatible
+0x000800093cc0 [.rdata] A: VENDOR_PLOYTEC, PROD_PLOYTEC_JCT20
+0x000800093ce8 [.rdata] A: ..found interface 1
+0x000800093d00 [.rdata] A: ..clearing 1/1
+0x000800093d10 [.rdata] A: ..found alternate 1/2
+0x000800093d28 [.rdata] A: ..found interface 2
+0x000800093d40 [.rdata] A: ..clearing 2/1
+0x000800093d50 [.rdata] A: ..found alternate 2/2
+0x000800093d68 [.rdata] A: StreamingMode Int detected
+0x000800093d88 [.rdata] A: StreamingMode isoc detected
+0x000800093da8 [.rdata] A: 32 Hz
+0x000800093db0 [.rdata] A: 40 Hz
+0x000800093db8 [.rdata] A: 50 Hz
+0x000800093dc0 [.rdata] A: 60 Hz
+0x000800093dc8 [.rdata] A: 70 Hz
+0x000800093dd0 [.rdata] A: 80 Hz
+0x000800093dd8 [.rdata] A: 90 Hz
+0x000800093de0 [.rdata] A: 100 Hz
+0x000800093de8 [.rdata] A: 125 Hz
+0x000800093df0 [.rdata] A: 150 Hz
+0x000800093df8 [.rdata] A: 175 Hz
+0x000800093e00 [.rdata] A: 200 Hz
+0x000800093e08 [.rdata] A: 225 Hz
+0x000800093e10 [.rdata] A: 250 Hz
+0x000800093e18 [.rdata] A: 300 Hz
+0x000800093e20 [.rdata] A: 350 Hz
+0x000800093e28 [.rdata] A: 400 Hz
+0x000800093e30 [.rdata] A: 450 Hz
+0x000800093e38 [.rdata] A: 500 Hz
+0x000800093e40 [.rdata] A: 600 Hz
+0x000800093e48 [.rdata] A: 700 Hz
+0x000800093e50 [.rdata] A: 800 Hz
+0x000800093e58 [.rdata] A: 850 Hz
+0x000800093e60 [.rdata] A: 900 Hz
+0x000800093e68 [.rdata] A: 950 Hz
+0x000800093e70 [.rdata] A: 1.0 kHz
+0x000800093e78 [.rdata] A: 1.1 kHz
+0x000800093e80 [.rdata] A: 1.2 kHz
+0x000800093e88 [.rdata] A: 1.3 kHz
+0x000800093e90 [.rdata] A: 1.4 kHz
+0x000800093e98 [.rdata] A: 1.5 kHz
+0x000800093ea0 [.rdata] A: 1.6 kHz
+0x000800093ea8 [.rdata] A: 1.7 kHz
+0x000800093eb0 [.rdata] A: 1.8 kHz
+0x000800093eb8 [.rdata] A: 1.9 kHz
+0x000800093ec0 [.rdata] A: 2.0 kHz
+0x000800093ec8 [.rdata] A: 2.2 kHz
+0x000800093ed0 [.rdata] A: 2.4 kHz
+0x000800093ed8 [.rdata] A: 2.6 kHz
+0x000800093ee0 [.rdata] A: 2.8 kHz
+0x000800093ee8 [.rdata] A: 3.0 kHz
+0x000800093ef0 [.rdata] A: 3.2 kHz
+0x000800093ef8 [.rdata] A: 3.4 kHz
+0x000800093f00 [.rdata] A: 3.6 kHz
+0x000800093f08 [.rdata] A: 3.8 kHz
+0x000800093f10 [.rdata] A: 4.0 kHz
+0x000800093f18 [.rdata] A: 4.5 kHz
+0x000800093f20 [.rdata] A: 5.0 kHz
+0x000800093f28 [.rdata] A: 5.5 kHz
+0x000800093f30 [.rdata] A: 6.0 kHz
+0x000800093f38 [.rdata] A: 6.5 kHz
+0x000800093f40 [.rdata] A: 7.0 kHz
+0x000800093f48 [.rdata] A: 7.5 kHz
+0x000800093f50 [.rdata] A: 8.0 kHz
+0x000800093f58 [.rdata] A: 9.0 kHz
+0x000800093f60 [.rdata] A: 10.0 kHz
+0x000800093f70 [.rdata] A: 11.0 kHz
+0x000800093f80 [.rdata] A: 12.0 kHz
+0x000800093f90 [.rdata] A: 13.0 kHz
+0x000800093fa0 [.rdata] A: 14.0 kHz
+0x000800093fb0 [.rdata] A: 15.0 kHz
+0x000800093fc0 [.rdata] A: 16.0 kHz
+0x000800093fd0 [.rdata] A: 17.0 kHz
+0x000800093fe0 [.rdata] A: 18.0 kHz
+0x000800093fec [.rdata] A: 0.25
+0x000800093ff4 [.rdata] A: 0.50
+0x000800093ffc [.rdata] A: 1.00
+0x000800094004 [.rdata] A: 2.00
+0x00080009400c [.rdata] A: 4.00
+0x000800094014 [.rdata] A: 8.00
+0x00080009401c [.rdata] A: 16.00
+0x000800094024 [.rdata] A: 1.0:1
+0x00080009402c [.rdata] A: 1.1:1
+0x000800094034 [.rdata] A: 1.3:1
+0x00080009403c [.rdata] A: 1.5:1
+0x000800094044 [.rdata] A: 1.7:1
+0x00080009404c [.rdata] A: 2.0:1
+0x000800094054 [.rdata] A: 2.5:1
+0x00080009405c [.rdata] A: 3.0:1
+0x000800094064 [.rdata] A: 3.5:1
+0x00080009406c [.rdata] A: 4.0:1
+0x000800094074 [.rdata] A: 5.0:1
+0x00080009407c [.rdata] A: 6.0:1
+0x000800094084 [.rdata] A: 8.0:1
+0x00080009408c [.rdata] A: 16.0:1
+0x000800094094 [.rdata] A: inf:1
+0x00080009409c [.rdata] A: inf:1
+0x0008000940a8 [.rdata] A: 1.00 kHz
+0x0008000940b8 [.rdata] A: 1.07 kHz
+0x0008000940c8 [.rdata] A: 1.15 kHz
+0x0008000940d8 [.rdata] A: 1.23 kHz
+0x0008000940e8 [.rdata] A: 1.32 kHz
+0x0008000940f8 [.rdata] A: 1.41 kHz
+0x000800094108 [.rdata] A: 1.52 kHz
+0x000800094118 [.rdata] A: 1.62 kHz
+0x000800094128 [.rdata] A: 1.74 kHz
+0x000800094138 [.rdata] A: 1.87 kHz
+0x000800094148 [.rdata] A: 2.00 kHz
+0x000800094158 [.rdata] A: 2.14 kHz
+0x000800094168 [.rdata] A: 2.30 kHz
+0x000800094178 [.rdata] A: 2.46 kHz
+0x000800094188 [.rdata] A: 2.64 kHz
+0x000800094198 [.rdata] A: 2.83 kHz
+0x0008000941a8 [.rdata] A: 3.03 kHz
+0x0008000941b8 [.rdata] A: 3.25 kHz
+0x0008000941c8 [.rdata] A: 3.48 kHz
+0x0008000941d8 [.rdata] A: 3.73 kHz
+0x0008000941e8 [.rdata] A: 4.00 kHz
+0x0008000941f8 [.rdata] A: 1.00 kHz
+0x000800094204 [.rdata] A: 40 Hz
+0x00080009420c [.rdata] A: 80 Hz
+0x000800094214 [.rdata] A: 120 Hz
+0x00080009421c [.rdata] A: 1 Hz
+0x000800094228 [.rdata] A: KeWaitForEvent - invalid IRQ Level %d / timeout %d /ID %d
+0x0008000943c0 [.rdata] A: INVALID IRQL %d in USB::sendAndWait
+0x0008000943e8 [.rdata] A: USB::sendAndWait second wait
+0x000800094410 [.rdata] A: USB::sendAndWait  - STATUS_TIMEOUT UrbStatus:%08X IrpStatus:%08X
+0x000800094458 [.rdata] A: USB::sendAndWait  - STATUS_ALERTED
+0x000800094480 [.rdata] A: USB::sendAndWait  - STATUS_USER_APC
+0x0008000944a8 [.rdata] A: USB::sendAndWait  - ..default
+0x0008000944c8 [.rdata] A: PtQuadPoleFilterData::createRIAA freq:%d chan:%d
+0x000800094500 [.rdata] A: PtQuadPoleFilterFunction_UpSampling_SSE
+0x000800094530 [.rdata] A: PtQuadPoleFilterFunction_SSE
+0x000800094550 [.rdata] A: AudioSM::init nChannels is 0
+0x000800094570 [.rdata] A: AudioSM::init nChannels is %d
+0x000800094590 [.rdata] A: AudioSM::init mMonoChannels is %d
+0x0008000945b8 [.rdata] A: AudioLoopBackQ::writeSamples
+0x0008000945d8 [.rdata] A: %s overflow %p %d available:%d
+0x0008000945f8 [.rdata] A:    revert thread prio from %d
+0x000800094618 [.rdata] A: ClientCallbackInfo::registerClient close
+0x000800094648 [.rdata] A: ClientCallbackInfo::registerClient init
+0x000800094678 [.rdata] A: ClientCallbackInfo::registerClient already registered - exit
+0x0008000946b8 [.rdata] A:    current prio is %d
+0x0008000946d0 [.rdata] A:    old prio is %d
+0x0008000946e8 [.rdata] A:    new prio is %d
+0x000800094700 [.rdata] A: mWow64Event : %p
+0x000800094718 [.rdata] A: reboost from %d to %d
+0x000800094730 [.rdata] A: KeFile::getNotificationCode returned :%d
+0x000800094760 [.rdata] A: ALERT MmAllocateContiguousMemorySpecifyCache failed
+0x0008000947a0 [.rdata] A: PgDriverSM::create allocation failed
+0x0008000947c8 [.rdata] A: PgDriverSM::term() this is NULL
+0x0008000947ec [.rdata] A: %s %p
+0x0008000947f8 [.rdata] A: PgDriverSM::fileCreate
+0x000800094810 [.rdata] A: %s %d %p
+0x000800094820 [.rdata] A: PgDriverSM::fileCreate -no free entries
+0x000800094850 [.rdata] A: ..need to unmap memory
+0x000800094868 [.rdata] A: PgDriverSM::fileClose
+0x000800094880 [.rdata] A: PgDriverSM::fileClose found file
+0x0008000948a8 [.rdata] A: PgDriverSM::fileClose file not found
+0x0008000948d0 [.rdata] A: PgDriverSM::mapToUser - unknown memory type %d
+0x000800094900 [.rdata] A: PgDriverSM::mapToUser size mismatch pBuffer->mParam2:%d cSize:%d
+0x000800094948 [.rdata] A: PgDriverSM::mapToUser - already mapped
+0x000800094970 [.rdata] A: ...MmMapLockedPagesSpecifyCache exception
+0x0008000949a0 [.rdata] A: PgDriverSM::mapToUser
+0x0008000949b8 [.rdata] A: threadSleep: KeDelayExecutionThread returned ntStatus:%08X
+0x0008000949f8 [.rdata] A: Core::threadsTerm
+0x000800094a0c [.rdata] A: %s %p
+0x000800094a18 [.rdata] A: Core::PtThread::PtThread
+0x000800094a38 [.rdata] A: %s DriverMainThread
+0x000800094a50 [.rdata] A: Core::PtThread::create
+0x000800094a68 [.rdata] A: %s - already created
+0x000800094a80 [.rdata] A: PtThread::queueMessage retry
+0x000800094aa0 [.rdata] A: Core::PtThread::runMessageLoop
+0x000800094ac0 [.rdata] A: %s enableMessaging() failed
+0x000800094ae0 [.rdata] A: Core::PtThread::getMessage
+0x000800094b00 [.rdata] A: %s mMessageState %d unexpected
+0x000800094b20 [.rdata] A: c:\development\libraries\ptcore\ptthread.cpp
+0x000800094b50 [.rdata] A: isCurrentThread()
+0x000800094b68 [.rdata] A: Assertion failed %s in %s %d
+0x000800094b88 [.rdata] A: c:\development\libraries\ptcore\corestring.cpp
+0x000800094bb8 [.rdata] A: Assertion failed %s in %s %d
+0x000800094bd8 [.rdata] A: c:\development\libraries\ptcore\ptobject.cpp
+0x000800094c08 [.rdata] A: mRefCounter == 0
+0x000800094c1c [.rdata] A: (null)
+0x000800094c28 [.rdata] A: Assertion failed %s in %s %d
+0x000800094c48 [.rdata] A: c:\development\libraries\ptcore\ptobject.cpp
+0x000800094c78 [.rdata] A: value >= 0
+0x000800094c88 [.rdata] A: Assertion failed %s in %s %d
+0x000800094ca8 [.rdata] A: PtCore::init already initialised
+0x000800094cd0 [.rdata] A: Core::term();
+0x000800094ce0 [.rdata] A: Core::term
+0x000800094cf0 [.rdata] A: %s - init not called or term already called
+0x000800094d20 [.rdata] A: Core::term
+0x000800094d30 [.rdata] A: semaphoreAcquire
+0x000800094d48 [.rdata] A: ALERT %s called in DPC
+0x000800094d60 [.rdata] A: 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ
+0x000800094d88 [.rdata] A: 0123456789abcdefghijklmnopqrstuvwxyz
+0x000800094db0 [.rdata] A: Core::Array::getIndexOf
+0x000800094dc8 [.rdata] A: %s pItem not aligned
+0x000800094de0 [.rdata] A: Core::Array::addUnsorted
+0x000800094e00 [.rdata] A: %s out of memory
+0x000800094e7c [.rdata] A: GCTL
+0x000800094e88 [.rdata] A: .text
+0x000800094e98 [.rdata] A: .text$mn
+0x000800094eac [.rdata] A: .text$x
+0x000800094ebc [.rdata] A: .idata$5
+0x000800094ed0 [.rdata] A: .rdata
+0x000800094ee0 [.rdata] A: .rdata$zzzdbg
+0x000800094ef8 [.rdata] A: .xdata
+0x000800094f08 [.rdata] A: .data
+0x000800094f18 [.rdata] A: .bss
+0x000800094f28 [.rdata] A: .pdata
+0x000800094f38 [.rdata] A: .idata$2
+0x000800094f4c [.rdata] A: .idata$3
+0x000800094f60 [.rdata] A: .idata$4
+0x000800094f74 [.rdata] A: .idata$6
+0x000800094f88 [.rdata] A: .rsrc$01
+0x000800094f9c [.rdata] A: .rsrc$02
+0x000800087290 [.rdata] W: FootSwitchMode
+0x0008000872b0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\US366\
+0x000800087358 [.rdata] W: FootSwitchFunction
+0x000800087380 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\US366\
+0x000800087428 [.rdata] W: Port
+0x000800087440 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800087500 [.rdata] W: MuteLIn
+0x000800087510 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x0008000875d0 [.rdata] W: MuteRIn
+0x0008000875e0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x0008000876a0 [.rdata] W: VolumeLIn
+0x0008000876c0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800087780 [.rdata] W: VolumeRIn
+0x0008000877a0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800087860 [.rdata] W: MuteLOut
+0x000800087880 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800087940 [.rdata] W: MuteROut
+0x000800087960 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800087a20 [.rdata] W: VolumeLOut
+0x000800087a40 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800087b00 [.rdata] W: VolumeROut
+0x000800087b20 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800087be0 [.rdata] W: FootSwitchMode
+0x000800087c00 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\US366\
+0x000800087ca8 [.rdata] W: FootSwitchFunction
+0x000800087cd0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\US366\
+0x000800087d78 [.rdata] W: Port
+0x000800087d90 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800087e50 [.rdata] W: MuteLIn
+0x000800087e60 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800087f20 [.rdata] W: MuteRIn
+0x000800087f30 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800087ff0 [.rdata] W: VolumeLIn
+0x000800088010 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x0008000880d0 [.rdata] W: VolumeRIn
+0x0008000880f0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x0008000881b0 [.rdata] W: MuteLOut
+0x0008000881d0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800088290 [.rdata] W: MuteROut
+0x0008000882b0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800088370 [.rdata] W: VolumeLOut
+0x000800088390 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x000800088450 [.rdata] W: VolumeROut
+0x000800088470 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\ParametersXCorpio\
+0x00080008b528 [.rdata] W: EsuCPLDByte
+0x00080008b588 [.rdata] W: EsuCPLDByte
+0x00080008b658 [.rdata] W: US1200_BIN
+0x00080008b670 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008b758 [.rdata] W: UH7000_BIN
+0x00080008b770 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008b858 [.rdata] W: US366_BIN
+0x00080008b870 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008b960 [.rdata] W: US322_BIN
+0x00080008b980 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008ba50 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB
+0x00080008c3c8 [.rdata] W: ADC_BOOST
+0x00080008c3e0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008c490 [.rdata] W: VOLUME_OUT_L
+0x00080008c4b0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008c560 [.rdata] W: VOLUME_OUT_R
+0x00080008c580 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008c630 [.rdata] W: VOLUME_MONITOR
+0x00080008c650 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008c700 [.rdata] W: VOLUME_ADC
+0x00080008c730 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008c888 [.rdata] W: US366_BIN
+0x00080008c8a0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008c950 [.rdata] W: US1200_BIN
+0x00080008c968 [.rdata] W: UH7000_BIN
+0x00080008c980 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008ca30 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008cae0 [.rdata] W: US322_BIN
+0x00080008cb00 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x00080008d530 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\WM8776_1
+0x00080008d610 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\WM8776_2
+0x00080008d7e0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\WM8776_1
+0x00080008d8b0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\WM8776_2
+0x00080008f228 [.rdata] W: Mute
+0x00080008f238 [.rdata] W: NotGang
+0x00080008f248 [.rdata] W: Volume
+0x00080008f258 [.rdata] W: Mute
+0x00080008f268 [.rdata] W: NotGang
+0x00080008f278 [.rdata] W: Volume
+0x00080008f288 [.rdata] W: \Parameters
+0x00080008f2a8 [.rdata] W: Check
+0x00080008f2b8 [.rdata] W: Check
+0x00080008f2c8 [.rdata] W: SystemAudioDevice
+0x00080008f2f0 [.rdata] W: _Controls
+0x00080008f308 [.rdata] W: Version
+0x00080008f318 [.rdata] W: OutSelection
+0x00080008f338 [.rdata] W: InSelection
+0x00080008f350 [.rdata] W: SyncSelection
+0x00080008f370 [.rdata] W: MonitorSelection
+0x00080008f398 [.rdata] W: InputMonitoringASIOControlled
+0x00080008f3d8 [.rdata] W: InputMonitoringOn
+0x00080008f410 [.rdata] W: Monitor
+0x00080008f420 [.rdata] W: RoutingAccess
+0x00080008f440 [.rdata] W: _Controls
+0x00080008f458 [.rdata] W: Version
+0x00080008f468 [.rdata] W: OutSelection
+0x00080008f488 [.rdata] W: InSelection
+0x00080008f4a0 [.rdata] W: SyncSelection
+0x00080008f4c0 [.rdata] W: MonitorSelection
+0x00080008f4e8 [.rdata] W: InputMonitoringASIOControlled
+0x00080008f528 [.rdata] W: InputMonitoringOn
+0x00080008f560 [.rdata] W: Monitor
+0x00080008f570 [.rdata] W: RoutingAccess
+0x00080008f590 [.rdata] W: PerformanceMode_USB_LEN
+0x00080008f5c0 [.rdata] W: PerformanceMode_USB_NUM
+0x00080008f5f0 [.rdata] W: DefBufferSize_Force
+0x00080008f618 [.rdata] W: DefBufferSize
+0x00080008f638 [.rdata] W: Frequency
+0x00080008f650 [.rdata] W: OutChannels
+0x00080008f668 [.rdata] W: InChannels
+0x00080008f680 [.rdata] W: OutResolution
+0x00080008f6a0 [.rdata] W: InResolution
+0x00080008f6c0 [.rdata] W: Configuration
+0x00080008f6e0 [.rdata] W: StreamingMode
+0x00080008f700 [.rdata] W: InputMap_0
+0x00080008f718 [.rdata] W: InputMap_1
+0x00080008f730 [.rdata] W: InputMap_2
+0x00080008f748 [.rdata] W: InputMap_3
+0x00080008f760 [.rdata] W: InputMap_4
+0x00080008f778 [.rdata] W: InputMap_5
+0x00080008f790 [.rdata] W: InputMap_6
+0x00080008f7a8 [.rdata] W: InputMap_7
+0x00080008f7c0 [.rdata] W: OutputMap_0
+0x00080008f7d8 [.rdata] W: OutputMap_1
+0x00080008f7f0 [.rdata] W: OutputMap_2
+0x00080008f808 [.rdata] W: OutputMap_3
+0x00080008f820 [.rdata] W: OutputMap_4
+0x00080008f838 [.rdata] W: OutputMap_5
+0x00080008f850 [.rdata] W: OutputMap_6
+0x00080008f868 [.rdata] W: OutputMap_7
+0x00080008f880 [.rdata] W: ROUTING_IN_
+0x00080008f898 [.rdata] W: ROUTING_OUT_
+0x00080008f8b8 [.rdata] W: PerformanceMode_USB_LEN
+0x00080008f8e8 [.rdata] W: PerformanceMode_USB_NUM
+0x00080008f918 [.rdata] W: DefBufferSize
+0x00080008f938 [.rdata] W: DefBufferSize_Force
+0x00080008f960 [.rdata] W: Frequency
+0x00080008f978 [.rdata] W: InChannels
+0x00080008f990 [.rdata] W: InResolution
+0x00080008f9b0 [.rdata] W: OutChannels
+0x00080008f9c8 [.rdata] W: OutResolution
+0x00080008f9e8 [.rdata] W: Configuration
+0x00080008fa08 [.rdata] W: StreamingMode
+0x00080008fa28 [.rdata] W: InputMap_0
+0x00080008fa40 [.rdata] W: InputMap_1
+0x00080008fa58 [.rdata] W: InputMap_2
+0x00080008fa70 [.rdata] W: InputMap_3
+0x00080008fa88 [.rdata] W: InputMap_4
+0x00080008faa0 [.rdata] W: InputMap_5
+0x00080008fab8 [.rdata] W: InputMap_6
+0x00080008fad0 [.rdata] W: InputMap_7
+0x00080008fae8 [.rdata] W: OutputMap_0
+0x00080008fb00 [.rdata] W: OutputMap_1
+0x00080008fb18 [.rdata] W: OutputMap_2
+0x00080008fb30 [.rdata] W: OutputMap_3
+0x00080008fb48 [.rdata] W: OutputMap_4
+0x00080008fb60 [.rdata] W: OutputMap_5
+0x00080008fb78 [.rdata] W: OutputMap_6
+0x00080008fb90 [.rdata] W: OutputMap_7
+0x00080008fba8 [.rdata] W: ROUTING_IN_
+0x00080008fbc0 [.rdata] W: ROUTING_OUT_
+0x00080008fbe0 [.rdata] W: UserFriendlyName
+0x000800090440 [.rdata] W: \IO_ASIO
+0x000800090458 [.rdata] W: \IO_SINGLE_INSTANCE
+0x000800090480 [.rdata] W: \CONTROL
+0x000800090498 [.rdata] W: \FW_UPDATE
+0x000800090750 [.rdata] W: DRIVERSETUPACTIVE
+0x000800090778 [.rdata] W: DRIVERSETUPACTIVE
+0x0008000907a0 [.rdata] W: DRIVERSETUP_REENUM
+0x0008000907e0 [.rdata] W: FWUPDATER
+0x0008000907f8 [.rdata] W: FWUPDATER
+0x000800090a38 [.rdata] W: DRIVERSETUP_REENUM
+0x000800090a60 [.rdata] W: DRIVERSETUP_REENUM
+0x000800091d68 [.rdata] W: LAST_CONFIG_RESULT
+0x000800091dd8 [.rdata] W: LAST_CONFIG_RESULT_USBD
+0x0008000932c0 [.rdata] W: DRIVERSETUPACTIVE
+0x0008000932f0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x0008000933a0 [.rdata] W: Check
+0x0008000933b0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB
+0x000800093448 [.rdata] W: Check
+0x000800093460 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters
+0x000800093510 [.rdata] W: Check
+0x000800093520 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB\Parameters\MME
+0x000800094268 [.rdata] W: ClockSource
+0x000800094280 [.rdata] W: USB1Mode
+0x000800094298 [.rdata] W: DigitalOutMode
+0x0008000942b8 [.rdata] W: DigitalOutSelector
+0x0008000942e0 [.rdata] W: UH7K_WVALUE
+0x0008000942f8 [.rdata] W: UH7K_WINDEX
+0x000800094310 [.rdata] W: ClockSource
+0x000800094328 [.rdata] W: USB1Mode
+0x000800094340 [.rdata] W: DigitalOutMode
+0x000800094360 [.rdata] W: DigitalOutSelector
+0x000800094388 [.rdata] W: UH7K_WVALUE
+0x0008000943a0 [.rdata] W: UH7K_WINDEX
+0x00080009b2e2 [INIT  ] A: DbgPrint
+0x00080009b2ee [INIT  ] A: KeInitializeEvent
+0x00080009b302 [INIT  ] A: KeClearEvent
+0x00080009b312 [INIT  ] A: KeSetEvent
+0x00080009b320 [INIT  ] A: IofCallDriver
+0x00080009b330 [INIT  ] A: KeInitializeDpc
+0x00080009b342 [INIT  ] A: KeInsertQueueDpc
+0x00080009b356 [INIT  ] A: MmProbeAndLockPages
+0x00080009b36c [INIT  ] A: MmUnlockPages
+0x00080009b37c [INIT  ] A: MmMapLockedPagesSpecifyCache
+0x00080009b39c [INIT  ] A: IoAllocateMdl
+0x00080009b3ac [INIT  ] A: IoFreeMdl
+0x00080009b3b8 [INIT  ] A: __C_specific_handler
+0x00080009b3d0 [INIT  ] A: IoAllocateIrp
+0x00080009b3e0 [INIT  ] A: IoCancelIrp
+0x00080009b3ee [INIT  ] A: IoFreeIrp
+0x00080009b3fa [INIT  ] A: RtlIntegerToUnicodeString
+0x00080009b416 [INIT  ] A: RtlAppendUnicodeStringToString
+0x00080009b438 [INIT  ] A: RtlAppendUnicodeToString
+0x00080009b454 [INIT  ] A: RtlQueryRegistryValues
+0x00080009b46e [INIT  ] A: RtlWriteRegistryValue
+0x00080009b486 [INIT  ] A: RtlInitAnsiString
+0x00080009b49a [INIT  ] A: RtlInitUnicodeString
+0x00080009b4b2 [INIT  ] A: RtlAnsiStringToUnicodeString
+0x00080009b4d2 [INIT  ] A: RtlUnicodeStringToAnsiString
+0x00080009b4f2 [INIT  ] A: RtlFreeUnicodeString
+0x00080009b50a [INIT  ] A: ExAllocatePool
+0x00080009b51c [INIT  ] A: KeQueryPriorityThread
+0x00080009b534 [INIT  ] A: KeSetPriorityThread
+0x00080009b54a [INIT  ] A: KeWaitForSingleObject
+0x00080009b562 [INIT  ] A: PsCreateSystemThread
+0x00080009b57a [INIT  ] A: PsTerminateSystemThread
+0x00080009b594 [INIT  ] A: ObReferenceObjectByHandle
+0x00080009b5b0 [INIT  ] A: RtlxAnsiStringToUnicodeSize
+0x00080009b5ce [INIT  ] A: IofCompleteRequest
+0x00080009b5e4 [INIT  ] A: IoCreateDevice
+0x00080009b5f6 [INIT  ] A: NlsMbCodePageTag
+0x00080009b60a [INIT  ] A: IoBuildDeviceIoControlRequest
+0x00080009b62a [INIT  ] A: strncpy
+0x00080009b634 [INIT  ] A: RtlCompareMemory
+0x00080009b648 [INIT  ] A: RtlCompareUnicodeString
+0x00080009b662 [INIT  ] A: ExFreePoolWithTag
+0x00080009b676 [INIT  ] A: IoAttachDeviceToDeviceStack
+0x00080009b694 [INIT  ] A: IoDeleteDevice
+0x00080009b6a6 [INIT  ] A: IoDetachDevice
+0x00080009b6b8 [INIT  ] A: IoInvalidateDeviceRelations
+0x00080009b6d6 [INIT  ] A: IoRegisterDeviceInterface
+0x00080009b6f2 [INIT  ] A: IoSetDeviceInterfaceState
+0x00080009b70e [INIT  ] A: PoRequestPowerIrp
+0x00080009b722 [INIT  ] A: PoSetPowerState
+0x00080009b734 [INIT  ] A: PoCallDriver
+0x00080009b744 [INIT  ] A: PoStartNextPowerIrp
+0x00080009b75a [INIT  ] A: sprintf
+0x00080009b764 [INIT  ] A: ZwClose
+0x00080009b76e [INIT  ] A: ZwOpenKey
+0x00080009b77a [INIT  ] A: ZwDeleteKey
+0x00080009b788 [INIT  ] A: ZwEnumerateKey
+0x00080009b79a [INIT  ] A: KeAcquireSpinLockRaiseToDpc
+0x00080009b7b8 [INIT  ] A: KeReleaseSpinLock
+0x00080009b7cc [INIT  ] A: ObfReferenceObject
+0x00080009b7e2 [INIT  ] A: ObfDereferenceObject
+0x00080009b7fa [INIT  ] A: MmAllocateContiguousMemory
+0x00080009b818 [INIT  ] A: MmAllocateContiguousMemorySpecifyCache
+0x00080009b842 [INIT  ] A: MmFreeContiguousMemory
+0x00080009b85c [INIT  ] A: MmFreeContiguousMemorySpecifyCache
+0x00080009b882 [INIT  ] A: MmGetPhysicalAddress
+0x00080009b89a [INIT  ] A: MmBuildMdlForNonPagedPool
+0x00080009b8b6 [INIT  ] A: MmUnmapLockedPages
+0x00080009b8cc [INIT  ] A: MmAllocatePagesForMdl
+0x00080009b8e4 [INIT  ] A: MmFreePagesFromMdl
+0x00080009b8f8 [INIT  ] A: ntoskrnl.exe
+0x00080009b908 [INIT  ] A: USBD_ParseConfigurationDescriptorEx
+0x00080009b92e [INIT  ] A: USBD_CreateConfigurationRequestEx
+0x00080009b950 [INIT  ] A: USBD.SYS
+0x00080009b95c [INIT  ] A: KeDelayExecutionThread
+0x00080009b976 [INIT  ] A: KeInitializeMutex
+0x00080009b98a [INIT  ] A: KeReleaseMutex
+0x00080009b99c [INIT  ] A: ExSetTimerResolution
+0x00080009b9b4 [INIT  ] A: KeInitializeSemaphore
+0x00080009b9cc [INIT  ] A: KeReleaseSemaphore
+0x00080009b9e2 [INIT  ] A: KeQueryPerformanceCounter
+0x00080009b9fc [INIT  ] A: HAL.DLL

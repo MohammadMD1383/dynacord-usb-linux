@@ -1,0 +1,1023 @@
+0x00018002e4f8 [.rdata] A: SOFTWARE
+0x00018002e504 [.rdata] A: ASIO
+0x00018002e50c [.rdata] A: CLSID
+0x00018002e514 [.rdata] A: %s\%s
+0x00018002e520 [.rdata] A: InprocServer32
+0x00018002e530 [.rdata] A: CLSID
+0x00018002e538 [.rdata] A: %s\%s\%s
+0x00018002e544 [.rdata] A: CLSID
+0x00018002e54c [.rdata] A: CLSID
+0x00018002e558 [.rdata] A: CLSID
+0x00018002e560 [.rdata] A: %s\%s
+0x00018002e568 [.rdata] A: CLSID
+0x00018002e570 [.rdata] A: %s\%s
+0x00018002e578 [.rdata] A: InprocServer32
+0x00018002e588 [.rdata] A: InprocServer32
+0x00018002e598 [.rdata] A: CLSID
+0x00018002e5a0 [.rdata] A: %s\%s\%s
+0x00018002e5ac [.rdata] A: %s\%s
+0x00018002e5b8 [.rdata] A: ThreadingModel
+0x00018002e5c8 [.rdata] A: SOFTWARE
+0x00018002e5d4 [.rdata] A: %s\%s
+0x00018002e5e0 [.rdata] A: SOFTWARE
+0x00018002e5ec [.rdata] A: %s\%s
+0x00018002e5f8 [.rdata] A: %s\%s\%s
+0x00018002e604 [.rdata] A: CLSID
+0x00018002e610 [.rdata] A: SOFTWARE
+0x00018002e61c [.rdata] A: CLSID
+0x00018002e628 [.rdata] A: SOFTWARE
+0x00018002e634 [.rdata] A: %s\%s
+0x00018002e640 [.rdata] A: SOFTWARE
+0x00018002e64c [.rdata] A: CLSID
+0x00018002e658 [.rdata] A: SOFTWARE
+0x00018002e664 [.rdata] A: %s\%s
+0x00018002e670 [.rdata] A: %s\%s\%s
+0x00018002e67c [.rdata] A: %s\%s
+0x00018002e688 [.rdata] A: Description
+0x00018002e698 [.rdata] A: SOFTWARE
+0x00018002e6a4 [.rdata] A: %s\%s
+0x00018002e6b0 [.rdata] A: SOFTWARE
+0x00018002e6c0 [.rdata] A: %s\%s\%s
+0x00018002e6d0 [.rdata] A: SOFTWARE
+0x00018002e6e0 [.rdata] A: AudioSM::init nChannels is 0
+0x00018002e700 [.rdata] A: AudioSM::init nChannels is %d
+0x00018002e720 [.rdata] A: AudioSM::init mMonoChannels is %d
+0x00018002e748 [.rdata] A: AudioLoopBackQ::writeSamples
+0x00018002e768 [.rdata] A: %s overflow %p %d available:%d
+0x00018002e898 [.rdata] A: ASIO for DYNACORD USB-AUDIO
+0x00018002e8b8 [.rdata] A: ASIO driver
+0x00018002e8c8 [.rdata] A: ASIO driver name is to long
+0x00018002e8e8 [.rdata] A: ASIO for DYNACORD USB-AUDIO
+0x00018002e910 [.rdata] A: MAS-L / MON 1?MAS-R / MON 2?AUX 1?AUX 2
+0x00018002e938 [.rdata] A: USB 1?USB 2?USB 3?USB 4
+0x00018002e958 [.rdata] A: %d.%d.%d.%d
+0x00018002e990 [.rdata] A: usb-audio driver
+0x00018002e9a8 [.rdata] A: SOFTWARE
+0x00018002e9b4 [.rdata] A: %s\%s
+0x00018002e9c0 [.rdata] A: SOFTWARE
+0x00018002e9cc [.rdata] A: %s\%s
+0x00018002e9d8 [.rdata] A: %s\%s\%s
+0x00018002e9e4 [.rdata] A: CLSID
+0x00018002e9f0 [.rdata] A: SOFTWARE
+0x00018002e9fc [.rdata] A: %s\%s
+0x00018002ea04 [.rdata] A: CLSID
+0x00018002ea10 [.rdata] A: DLLRegisterServer
+0x00018002ea28 [.rdata] A: Invalid DLL name
+0x00018002ea3c [.rdata] A: %s %d
+0x00018002ea48 [.rdata] A: Apartment
+0x00018002ea58 [.rdata] A: Register Server failed ! (%d)
+0x00018002ea78 [.rdata] A: Unregister Server failed ! (%d)
+0x00018002ea98 [.rdata] A: \Settings
+0x00018002eaa8 [.rdata] A: LastVendor
+0x00018002eab8 [.rdata] A: LastProduct
+0x00018002eac8 [.rdata] A: LastInputs
+0x00018002ead8 [.rdata] A: LastOutputs
+0x00018002eaf0 [.rdata] A: USB hardware not found. (It's disconnected or the USB-Driver is not available.)
+0x00018002eb40 [.rdata] A: USB hardware not found.
+0x00018002eb58 [.rdata] A: LastInputs
+0x00018002eb68 [.rdata] A: LastOutputs
+0x00018002eb78 [.rdata] A: LastInputs
+0x00018002eb88 [.rdata] A: LastOutputs
+0x00018002eb98 [.rdata] A: Hardware
+0x00018002eba8 [.rdata] A: PGAsioDriver::doBufferSwitch ... timeout
+0x00018002ebd8 [.rdata] A: PGAsioDriver::doBufferSwitch ... timeout
+0x00018002ec08 [.rdata] A: PGAsioDriver::outputReady second call - ok processing
+0x00018002ec40 [.rdata] A: PGAsioDriver::outputReady first call - return ASE_NotPresent
+0x00018002ec80 [.rdata] A: LastVendor
+0x00018002ec90 [.rdata] A: LastProduct
+0x00018002eca0 [.rdata] A: ASIO: kAsioResetRequest returned %08X
+0x00018002ecc8 [.rdata] A: ERROR PGAsioDriver::setArsSampleRate while running
+0x00018002ee18 [.rdata] A: resolution == 24
+0x00018002f088 [.rdata] A: %ws\Parameters\
+0x00018002f098 [.rdata] A: PGDeviceManagerWndClass
+0x00018002f0b0 [.rdata] A: 0x%p
+0x00018002f0c0 [.rdata] A: PGDeviceManagerMutex_%s
+0x00018002f0d8 [.rdata] A: PGDeviceManagerWnd
+0x00018002f0f0 [.rdata] A: PGDeviceManagerWnd
+0x00018002f108 [.rdata] A: CURRENT_DEV_VID
+0x00018002f118 [.rdata] A: CURRENT_DEV_PID
+0x00018002f128 [.rdata] A: CURRENT_DEV_NAME
+0x00018002f140 [.rdata] A: CURRENT_DEV_DEVINST
+0x00018002f158 [.rdata] A: PerformanceMode_USB_LEN
+0x00018002f170 [.rdata] A: PerformanceMode_USB_NUM
+0x00018002f188 [.rdata] A: PerformanceMode_USB_LEN
+0x00018002f1a0 [.rdata] A: PerformanceMode_USB_NUM
+0x00018002f1b8 [.rdata] A: DefBufferSize
+0x00018002f1c8 [.rdata] A: DefBufferSize_Force
+0x00018002f1e0 [.rdata] A: DefBufferSize
+0x00018002f1f0 [.rdata] A: DefBufferSize_Force
+0x00018002f208 [.rdata] A: CURRENT_DEV_VID
+0x00018002f218 [.rdata] A: CURRENT_DEV_PID
+0x00018002f228 [.rdata] A: CURRENT_DEV_NAME
+0x00018002f240 [.rdata] A: CURRENT_DEV_DEVINST
+0x00018002f330 [.rdata] A: PGDeviceProxy(%p) constructor
+0x00018002f350 [.rdata] A: PGDeviceProxy(%p) destructor
+0x00018002f370 [.rdata] A: Audiotrack
+0x00018002f380 [.rdata] A: Sitecom
+0x00018002f388 [.rdata] A: TerraTec
+0x00018002f394 [.rdata] A: IN_CHA
+0x00018002f3a0 [.rdata] A: Digital Sound Station
+0x00018002f3b8 [.rdata] A: Maya 5.1 USB
+0x00018002f3c8 [.rdata] A: Sitecom 5.1 USB
+0x00018002f3d8 [.rdata] A: Aureon 5.1
+0x00018002f3e8 [.rdata] A: Last_%d
+0x00018002f3f0 [.rdata] A: IN_RES
+0x00018002f3f8 [.rdata] A: OUT_CHA
+0x00018002f400 [.rdata] A: OUT_RES
+0x00018002f408 [.rdata] A: CONFIG
+0x00018002f4c8 [.rdata] A: cASIOTimeLastSamplerate != pASIOTime->timeInfo.sampleRate
+0x00018002f530 [.rdata] A: IsWow64Process
+0x00018002f540 [.rdata] A: kernel32
+0x00018002f54c [.rdata] A: IN_CHA
+0x00018002f558 [.rdata] A: PGDeviceMutex_%d
+0x00018002f56c [.rdata] A: IN_RES
+0x00018002f578 [.rdata] A: LicenseKey
+0x00018002f588 [.rdata] A: \IO_ASIO
+0x00018002f594 [.rdata] A: CONFIG
+0x00018002f5a0 [.rdata] A: ASIO availableFrames > uMaxFrames
+0x00018002f5c8 [.rdata] A: Last_%d
+0x00018002f5d0 [.rdata] A: OUT_CHA
+0x00018002f5d8 [.rdata] A: OUT_RES
+0x00018002f5e0 [.rdata] A: PGWinDevice::threadOn()
+0x00018002f600 [.rdata] A: ASIO modify ThreadPrio to:%d
+0x00018002f620 [.rdata] A: PGWinDevice::threadOff()
+0x00018002f640 [.rdata] A: ASIOThreadNotify stop request detected...
+0x00018002f670 [.rdata] A: Entering Thread...
+0x00018002f688 [.rdata] A: Leaving Thread...
+0x00018002f6a0 [.rdata] A: ASIO: leave PGWinDevice::apcBufferswitch because iMaxLoop is 0
+0x00018002f810 [.rdata] A: DYNACORD USB-AUDIO Control Panel
+0x00018002f838 [.rdata] A: DYNACORD USB-AUDIO Control Panel
+0x00018002f860 [.rdata] A: DYNACORD USB-AUDIO Control Panel
+0x00018002f888 [.rdata] A: $ASIODRIVERPATH$
+0x00018002f8a0 [.rdata] A: usb-audio.deDYNACORD
+0x00018002f8b8 [.rdata] A: usb-audio.deDYNACORD
+0x00018002f8d0 [.rdata] A: CPLDynacordUSB.exe
+0x00018002f8e8 [.rdata] A:  /w%p
+0x00018002f8f0 [.rdata] A:  /i%016I64X
+0x00018002f950 [.rdata] A: %s used %d us
+0x00018002f988 [.rdata] A: 0123456789
+0x00018002faf8 [.rdata] A: STATIC
+0x00018002fb00 [.rdata] A: EDIT
+0x00018002fb08 [.rdata] A: STATIC
+0x00018002fb10 [.rdata] A: BUTTON
+0x00018002fb18 [.rdata] A: WC_TABCONTROL
+0x00018002fb28 [.rdata] A: SysTabControl32
+0x00018002fb38 [.rdata] A: BUTTON
+0x00018002fb40 [.rdata] A: BUTTON
+0x00018002fb48 [.rdata] A: BUTTON
+0x00018002fb58 [.rdata] A: COMBOBOX
+0x00018002fb64 [.rdata] A: slider
+0x00018002fb70 [.rdata] A: msctls_trackbar32
+0x00018002fb88 [.rdata] A: progress
+0x00018002fb98 [.rdata] A: msctls_progress32
+0x00018002fbb8 [.rdata] A: PGMessageBox
+0x00018002fbc8 [.rdata] A: Message
+0x00018002fbd0 [.rdata] A: Info
+0x00018002fbd8 [.rdata] A: Warning
+0x00018002fbe0 [.rdata] A: Error
+0x00018002fbe8 [.rdata] A: PGModalDialog_%p
+0x00018002fc00 [.rdata] A: PGTabPaneClass_%p
+0x00018002fc14 [.rdata] A: Arial
+0x00018002fc20 [.rdata] A: PtCore::init already initialised
+0x00018002fc48 [.rdata] A: Core::term();
+0x00018002fc58 [.rdata] A: Core::term
+0x00018002fc68 [.rdata] A: %s - init not called or term already called
+0x00018002fca0 [.rdata] A: 0123456789abcdefghijklmnopqrstuvwxyz
+0x00018002fcc8 [.rdata] A: 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ
+0x00018002fcf0 [.rdata] A: (null)
+0x00018002fe38 [.rdata] A: _UniCharInfo_LinearCount:%d
+0x00018002ff00 [.rdata] A: Core::threadsTerm
+0x00018002ff14 [.rdata] A: %s %p
+0x00018002ff20 [.rdata] A: Core::PtThread::PtThread
+0x00018002ff40 [.rdata] A: %s DriverMainThread
+0x000180030090 [.rdata] A: Unknown exception
+0x0001800300c0 [.rdata] A: bad allocation
+0x0001800300e8 [.rdata] A: bad array new length
+0x000180030128 [.rdata] A: Stack pointer corruption
+0x000180030148 [.rdata] A: Cast to smaller type causing loss of data
+0x000180030178 [.rdata] A: Stack memory corruption
+0x000180030190 [.rdata] A: Local variable used before initialization
+0x0001800301c0 [.rdata] A: Stack around _alloca corrupted
+0x000180030228 [.rdata] A: Stack around the variable '
+0x000180030248 [.rdata] A: ' was corrupted.
+0x000180030260 [.rdata] A: The variable '
+0x000180030270 [.rdata] A: ' is being used without being initialized.
+0x0001800302a0 [.rdata] A: The value of ESP was not properly saved across a function call.  This is usually a result of calling a function declared with one calling convention with a function pointer declared with a different calling convention.
+0x000180030380 [.rdata] A: A cast to a smaller data type has caused a loss of data.  If this was intentional, you should mask the source of the cast with the appropriate bitmask.  For example:  
+0x00018003042a [.rdata] A: char c = (i & 0xFF);
+0x000180030440 [.rdata] A: Changing the code in this way will not affect the quality of the resulting optimized code.
+0x0001800304a0 [.rdata] A: Stack memory was corrupted
+0x0001800304c0 [.rdata] A: A local variable was used before it was initialized
+0x0001800304f8 [.rdata] A: Stack memory around _alloca was corrupted
+0x000180030528 [.rdata] A: Unknown Runtime Check Error
+0x000180030678 [.rdata] A: bad exception
+0x0001800309c8 [.rdata] A: __based(
+0x0001800309d8 [.rdata] A: __cdecl
+0x0001800309e0 [.rdata] A: __pascal
+0x0001800309f0 [.rdata] A: __stdcall
+0x000180030a00 [.rdata] A: __thiscall
+0x000180030a10 [.rdata] A: __fastcall
+0x000180030a20 [.rdata] A: __vectorcall
+0x000180030a30 [.rdata] A: __clrcall
+0x000180030a3c [.rdata] A: __eabi
+0x000180030a48 [.rdata] A: __swift_1
+0x000180030a58 [.rdata] A: __swift_2
+0x000180030a68 [.rdata] A: __ptr64
+0x000180030a70 [.rdata] A: __restrict
+0x000180030a80 [.rdata] A: __unaligned
+0x000180030a90 [.rdata] A: restrict(
+0x000180030a9c [.rdata] A:  new
+0x000180030aa8 [.rdata] A:  delete
+0x000180030ad0 [.rdata] A: operator
+0x000180030b58 [.rdata] A: `vftable'
+0x000180030b68 [.rdata] A: `vbtable'
+0x000180030b78 [.rdata] A: `vcall'
+0x000180030b80 [.rdata] A: `typeof'
+0x000180030b90 [.rdata] A: `local static guard'
+0x000180030ba8 [.rdata] A: `string'
+0x000180030bb8 [.rdata] A: `vbase destructor'
+0x000180030bd0 [.rdata] A: `vector deleting destructor'
+0x000180030bf0 [.rdata] A: `default constructor closure'
+0x000180030c10 [.rdata] A: `scalar deleting destructor'
+0x000180030c30 [.rdata] A: `vector constructor iterator'
+0x000180030c50 [.rdata] A: `vector destructor iterator'
+0x000180030c70 [.rdata] A: `vector vbase constructor iterator'
+0x000180030c98 [.rdata] A: `virtual displacement map'
+0x000180030cb8 [.rdata] A: `eh vector constructor iterator'
+0x000180030ce0 [.rdata] A: `eh vector destructor iterator'
+0x000180030d00 [.rdata] A: `eh vector vbase constructor iterator'
+0x000180030d28 [.rdata] A: `copy constructor closure'
+0x000180030d48 [.rdata] A: `udt returning'
+0x000180030d5c [.rdata] A: `RTTI
+0x000180030d68 [.rdata] A: `local vftable'
+0x000180030d78 [.rdata] A: `local vftable constructor closure'
+0x000180030d9c [.rdata] A:  new[]
+0x000180030da8 [.rdata] A:  delete[]
+0x000180030db8 [.rdata] A: `omni callsig'
+0x000180030dc8 [.rdata] A: `placement delete closure'
+0x000180030de8 [.rdata] A: `placement delete[] closure'
+0x000180030e08 [.rdata] A: `managed vector constructor iterator'
+0x000180030e30 [.rdata] A: `managed vector destructor iterator'
+0x000180030e58 [.rdata] A: `eh vector copy constructor iterator'
+0x000180030e80 [.rdata] A: `eh vector vbase copy constructor iterator'
+0x000180030eb0 [.rdata] A: `dynamic initializer for '
+0x000180030ed0 [.rdata] A: `dynamic atexit destructor for '
+0x000180030ef8 [.rdata] A: `vector copy constructor iterator'
+0x000180030f20 [.rdata] A: `vector vbase copy constructor iterator'
+0x000180030f50 [.rdata] A: `managed vector copy constructor iterator'
+0x000180030f80 [.rdata] A: `local static thread guard'
+0x000180030fa0 [.rdata] A: operator "" 
+0x000180030fb0 [.rdata] A: operator co_await
+0x000180030fc8 [.rdata] A:  Type Descriptor'
+0x000180030fe0 [.rdata] A:  Base Class Descriptor at (
+0x000180031000 [.rdata] A:  Base Class Array'
+0x000180031018 [.rdata] A:  Class Hierarchy Descriptor'
+0x000180031038 [.rdata] A:  Complete Object Locator'
+0x000180031130 [.rdata] A: FlsAlloc
+0x000180031148 [.rdata] A: FlsFree
+0x000180031158 [.rdata] A: FlsGetValue
+0x000180031170 [.rdata] A: FlsSetValue
+0x000180031188 [.rdata] A: InitializeCriticalSectionEx
+0x0001800311d1 [.rdata] A: ( 8PX
+0x0001800311d9 [.rdata] A: 700WP
+0x0001800311e9 [.rdata] A: `h````
+0x0001800311f1 [.rdata] A: xpxxxx
+0x000180031235 [.rdata] A: ('8PW
+0x00018003123e [.rdata] A: 700PP
+0x000180031250 [.rdata] A: `h`hhh
+0x000180031259 [.rdata] A: xwpwpp
+0x00018003126c [.rdata] A: (null)
+0x0001800313b0 [.rdata] A: d8L2
+0x0001800313dc [.rdata] A: [aOni*{
+0x000180031406 [.rdata] A: @2&@
+0x00018003143a [.rdata] A: "RP(
+0x0001800314b3 [.rdata] A: eLK(w
+0x000180031520 [.rdata] A: FEMh
+0x00018003152e [.rdata] A: h0'D
+0x000180031580 [.rdata] A: owM&
+0x0001800315bd [.rdata] A: ~ $s%r
+0x0001800315cc [.rdata] A: @b;zO]
+0x00018003160b [.rdata] A: $qE}
+0x000180031649 [.rdata] A: ;*xh
+0x0001800316b3 [.rdata] A: ["93
+0x0001800316e4 [.rdata] A: iu+-,
+0x00018003174a [.rdata] A: \lo}
+0x000180031755 [.rdata] A: obwQ4
+0x00018003176f [.rdata] A: &Sgw
+0x000180031807 [.rdata] A: ?nz(
+0x0001800318ba [.rdata] A: =87M
+0x0001800319a7 [.rdata] A: v2!L.2
+0x000180031a29 [.rdata] A: X/4B
+0x000180031ac7 [.rdata] A: k=yI
+0x000180031b2a [.rdata] A: ^<V7w
+0x000180031b7d [.rdata] A: W&|.
+0x000180031d50 [.rdata] A: CorExitProcess
+0x000180031fc8 [.rdata] A: NAN(SNAN)
+0x000180031fd8 [.rdata] A: nan(snan)
+0x000180031fe8 [.rdata] A: NAN(IND)
+0x000180031ff8 [.rdata] A: nan(ind)
+0x000180032004 [.rdata] A: e+000
+0x0001800322ec [.rdata] A: Sunday
+0x0001800322f4 [.rdata] A: Monday
+0x000180032300 [.rdata] A: Tuesday
+0x000180032308 [.rdata] A: Wednesday
+0x000180032318 [.rdata] A: Thursday
+0x000180032324 [.rdata] A: Friday
+0x000180032330 [.rdata] A: Saturday
+0x000180032370 [.rdata] A: January
+0x000180032378 [.rdata] A: February
+0x000180032384 [.rdata] A: March
+0x00018003238c [.rdata] A: April
+0x000180032394 [.rdata] A: June
+0x00018003239c [.rdata] A: July
+0x0001800323a4 [.rdata] A: August
+0x0001800323b0 [.rdata] A: September
+0x0001800323c0 [.rdata] A: October
+0x0001800323c8 [.rdata] A: November
+0x0001800323d8 [.rdata] A: December
+0x0001800323f0 [.rdata] A: MM/dd/yy
+0x000180032400 [.rdata] A: dddd, MMMM dd, yyyy
+0x000180032418 [.rdata] A: HH:mm:ss
+0x000180032a30 [.rdata] A:  !"#$%&'()*+,-./0123456789:;<=>?@abcdefghijklmnopqrstuvwxyz[\]^_`abcdefghijklmnopqrstuvwxyz{|}~
+0x000180032bb0 [.rdata] A:  !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`ABCDEFGHIJKLMNOPQRSTUVWXYZ{|}~
+0x000180033488 [.rdata] A: FlsAlloc
+0x0001800334a0 [.rdata] A: FlsFree
+0x0001800334b0 [.rdata] A: FlsGetValue
+0x0001800334c8 [.rdata] A: FlsSetValue
+0x0001800334e0 [.rdata] A: GetCurrentPackageId
+0x000180033500 [.rdata] A: InitializeCriticalSectionEx
+0x000180033528 [.rdata] A: LCMapStringEx
+0x000180033540 [.rdata] A: LocaleNameToLCID
+0x0001800335b8 [.rdata] A: 1#INF
+0x0001800335c0 [.rdata] A: 1#QNAN
+0x0001800335c8 [.rdata] A: 1#SNAN
+0x0001800335d0 [.rdata] A: 1#IND
+0x000180036a20 [.rdata] A: UUUUUU
+0x000180036a50 [.rdata] A: UUUUUU
+0x000180036ad1 [.rdata] A: TUUUU
+0x000180036af4 [.rdata] A: #Ib?
+0x00018003736f [.rdata] A: =imb;D
+0x000180037377 [.rdata] A: =W>6
+0x00018003745f [.rdata] A: >[^j
+0x000180037467 [.rdata] A: >Kb|
+0x0001800374a6 [.rdata] A: +>De
+0x000180037519 [.rdata] A: 11Y@
+0x00018003751e [.rdata] A: />58d%
+0x000180037534 [.rdata] A: MJ$>
+0x00018003754f [.rdata] A: >cQ6
+0x000180037556 [.rdata] A: !>6'Y
+0x000180037567 [.rdata] A: >jtm}S
+0x00018003759f [.rdata] A: >77:
+0x0001800375be [.rdata] A: )>6{1n
+0x0001800375cc [.rdata] A: Vr.>T
+0x0001800375dc [.rdata] A: +f)>0'
+0x00018003762b [.rdata] A: Lj[;>
+0x00018003764e [.rdata] A: 3>fvw
+0x00018003765c [.rdata] A: ;H9>&X
+0x000180037682 [.rdata] A: *StO9>T
+0x0001800376ae [.rdata] A: .>Tu
+0x0001800376b4 [.rdata] A: .(!>
+0x0001800376cc [.rdata] A: n03>Pu
+0x00018003774d [.rdata] A: S9>H
+0x000180037794 [.rdata] A: x.&>
+0x0001800377a2 [.rdata] A: K~Je#>!
+0x0001800377b4 [.rdata] A: -/!>
+0x0001800377c6 [.rdata] A: (>aI
+0x0001800377cf [.rdata] A: =cQ6
+0x0001800377db [.rdata] A: +M<7>
+0x0001800377ee [.rdata] A: *>f[
+0x0001800377fc [.rdata] A: o ->
+0x00018003781c [.rdata] A: l(>>
+0x000180037825 [.rdata] A: c(>\,
+0x000180037834 [.rdata] A: ET5>
+0x00018003783e [.rdata] A: ;>9l
+0x000180037854 [.rdata] A: mG4>
+0x00018003787b [.rdata] A: bp(=>?g
+0x00018003788c [.rdata] A: 36,>
+0x0001800378dd [.rdata] A: 37>k
+0x00018003790c [.rdata] A: ~X3>
+0x00018003791e [.rdata] A: 6>J`
+0x000180037926 [.rdata] A: ?>!T
+0x00018003793c [.rdata] A: BC?>6t9^
+0x00018003795d [.rdata] A: 8'>0
+0x000180037981 [.rdata] A: '._M
+0x00018003798f [.rdata] A: =4<,
+0x000180037995 [.rdata] A: BF>^G
+0x0001800379a5 [.rdata] A: K&>.yC
+0x0001800379b4 [.rdata] A:  'L>[
+0x0001800379bc [.rdata] A: .xJ>Hf
+0x0001800379c3 [.rdata] A: y\PD>!
+0x0001800379d2 [.rdata] A: |b=})>
+0x0001800379e3 [.rdata] A: c [1>H'
+0x0001800379f4 [.rdata] A: dL?>
+0x000180037a22 [.rdata] A: uzKs@>
+0x000180037a3e [.rdata] A: 3>N;kU
+0x000180037a6d [.rdata] A: kE>fvw
+0x000180037a85 [.rdata] A: eF>t
+0x000180037a96 [.rdata] A: L>ev
+0x000180037aae [.rdata] A: A>pP&
+0x000180037ab4 [.rdata] A: V6E>`"(5
+0x000180037afd [.rdata] A: ,=>B
+0x000180037b06 [.rdata] A: ">}t
+0x000180037b2c [.rdata] A: 0iN>/
+0x000180037b3c [.rdata] A: +h->|
+0x000180037b4e [.rdata] A: @>%>b
+0x000180037b8f [.rdata] A: ?qBJ
+0x000180037cd2 [.rdata] A: l@6 
+0x000180037d47 [.rdata] A: ?-hk
+0x000180037e19 [.rdata] A: OZQ%
+0x000180037f09 [.rdata] A: -)4d
+0x000180037f4f [.rdata] A: ?:kP<
+0x000180037f5f [.rdata] A: ?UUUUUU
+0x000180037fe7 [.rdata] A: ?f`Y4
+0x000180038017 [.rdata] A: ?QY^&
+0x000180038057 [.rdata] A: ?U)#
+0x00018003820f [.rdata] A: ?ysB
+0x000180038237 [.rdata] A: ?$G4
+0x00018003824f [.rdata] A: ?30]
+0x000180038347 [.rdata] A: ?7zQ6$
+0x000180038370 [.rdata] A: log10
+0x000180039148 [.rdata] A: .text
+0x000180039158 [.rdata] A: .text$di
+0x00018003916c [.rdata] A: .text$mn
+0x000180039180 [.rdata] A: .text$mn$00
+0x000180039194 [.rdata] A: .text$x
+0x0001800391a4 [.rdata] A: .idata$5
+0x0001800391b8 [.rdata] A: .00cfg
+0x0001800391c8 [.rdata] A: .CRT$XCA
+0x0001800391dc [.rdata] A: .CRT$XCU
+0x0001800391f0 [.rdata] A: .CRT$XCZ
+0x000180039204 [.rdata] A: .CRT$XIA
+0x000180039218 [.rdata] A: .CRT$XIC
+0x00018003922c [.rdata] A: .CRT$XIZ
+0x000180039240 [.rdata] A: .CRT$XPA
+0x000180039254 [.rdata] A: .CRT$XPX
+0x000180039268 [.rdata] A: .CRT$XPXA
+0x00018003927c [.rdata] A: .CRT$XPZ
+0x000180039290 [.rdata] A: .CRT$XTA
+0x0001800392a4 [.rdata] A: .CRT$XTZ
+0x0001800392b8 [.rdata] A: .rdata
+0x0001800392c8 [.rdata] A: .rdata$r
+0x0001800392dc [.rdata] A: .rdata$zzzdbg
+0x0001800392f4 [.rdata] A: .rtc$IAA
+0x000180039308 [.rdata] A: .rtc$IZZ
+0x00018003931c [.rdata] A: .rtc$TAA
+0x000180039330 [.rdata] A: .rtc$TZZ
+0x000180039344 [.rdata] A: .xdata
+0x000180039354 [.rdata] A: .xdata$x
+0x000180039368 [.rdata] A: .edata
+0x000180039378 [.rdata] A: .idata$2
+0x00018003938c [.rdata] A: .idata$3
+0x0001800393a0 [.rdata] A: .idata$4
+0x0001800393b4 [.rdata] A: .idata$6
+0x0001800393c8 [.rdata] A: .data
+0x0001800393d8 [.rdata] A: .data$r
+0x0001800393e8 [.rdata] A: .bss
+0x0001800393f8 [.rdata] A: .pdata
+0x000180039408 [.rdata] A: .msvcjmc
+0x00018003941c [.rdata] A: .rsrc$01
+0x000180039430 [.rdata] A: .rsrc$02
+0x00018003b36a [.rdata] A: dyncrd_x64.dll
+0x00018003b379 [.rdata] A: DllRegisterServer
+0x00018003b38b [.rdata] A: DllUnregisterServer
+0x00018003b39f [.rdata] A: DllCanUnloadNow
+0x00018003b3af [.rdata] A: DllGetClassObject
+0x00018003b3c1 [.rdata] A: pt_GetAsioDriverVersion
+0x00018003b89a [.rdata] A: SetupDiDestroyDeviceInfoList
+0x00018003b8ba [.rdata] A: SetupDiEnumDeviceInterfaces
+0x00018003b8d8 [.rdata] A: SetupDiGetDeviceInterfaceDetailA
+0x00018003b8fc [.rdata] A: SetupDiGetClassDevsA
+0x00018003b912 [.rdata] A: SETUPAPI.dll
+0x00018003b922 [.rdata] A: GetFileVersionInfoSizeA
+0x00018003b93c [.rdata] A: GetFileVersionInfoA
+0x00018003b952 [.rdata] A: VerQueryValueA
+0x00018003b962 [.rdata] A: VERSION.dll
+0x00018003b970 [.rdata] A: timeGetTime
+0x00018003b97e [.rdata] A: timeBeginPeriod
+0x00018003b990 [.rdata] A: timeEndPeriod
+0x00018003b99e [.rdata] A: WINMM.dll
+0x00018003b9aa [.rdata] A: DisableThreadLibraryCalls
+0x00018003b9c6 [.rdata] A: GetModuleFileNameA
+0x00018003b9dc [.rdata] A: GetModuleHandleA
+0x00018003b9f0 [.rdata] A: WideCharToMultiByte
+0x00018003ba06 [.rdata] A: OutputDebugStringA
+0x00018003ba1c [.rdata] A: GetModuleFileNameW
+0x00018003ba32 [.rdata] A: GetCurrentProcess
+0x00018003ba46 [.rdata] A: SetEvent
+0x00018003ba52 [.rdata] A: ResetEvent
+0x00018003ba60 [.rdata] A: WaitForSingleObject
+0x00018003ba76 [.rdata] A: CreateEventA
+0x00018003ba86 [.rdata] A: GetLastError
+0x00018003ba96 [.rdata] A: Sleep
+0x00018003ba9e [.rdata] A: CreateFileA
+0x00018003baac [.rdata] A: CloseHandle
+0x00018003baba [.rdata] A: DeviceIoControl
+0x00018003bacc [.rdata] A: WaitForSingleObjectEx
+0x00018003bae4 [.rdata] A: GetCurrentProcessId
+0x00018003bafa [.rdata] A: CreateThread
+0x00018003bb0a [.rdata] A: SetThreadPriority
+0x00018003bb1e [.rdata] A: GetThreadPriority
+0x00018003bb32 [.rdata] A: GetProcAddress
+0x00018003bb44 [.rdata] A: CreateMutexA
+0x00018003bb54 [.rdata] A: CreateProcessA
+0x00018003bb66 [.rdata] A: GetWindowsDirectoryA
+0x00018003bb7e [.rdata] A: QueryPerformanceCounter
+0x00018003bb98 [.rdata] A: QueryPerformanceFrequency
+0x00018003bbb4 [.rdata] A: ReleaseMutex
+0x00018003bbc4 [.rdata] A: GetCurrentThreadId
+0x00018003bbda [.rdata] A: GetSystemInfo
+0x00018003bbea [.rdata] A: CreateSemaphoreW
+0x00018003bbfe [.rdata] A: TlsAlloc
+0x00018003bc0a [.rdata] A: TlsGetValue
+0x00018003bc18 [.rdata] A: TlsSetValue
+0x00018003bc26 [.rdata] A: TlsFree
+0x00018003bc2e [.rdata] A: KERNEL32.dll
+0x00018003bc3e [.rdata] A: CharLowerA
+0x00018003bc4c [.rdata] A: CharLowerBuffW
+0x00018003bc5e [.rdata] A: MessageBoxA
+0x00018003bc6c [.rdata] A: DefWindowProcA
+0x00018003bc7e [.rdata] A: RegisterClassA
+0x00018003bc90 [.rdata] A: UnregisterClassA
+0x00018003bca4 [.rdata] A: CreateWindowExA
+0x00018003bcb6 [.rdata] A: DestroyWindow
+0x00018003bcc6 [.rdata] A: GetWindowLongPtrA
+0x00018003bcda [.rdata] A: SetWindowLongPtrA
+0x00018003bcee [.rdata] A: PostMessageA
+0x00018003bcfe [.rdata] A: TranslateMessage
+0x00018003bd12 [.rdata] A: DispatchMessageA
+0x00018003bd26 [.rdata] A: PeekMessageA
+0x00018003bd36 [.rdata] A: FindWindowA
+0x00018003bd42 [.rdata] A: USER32.dll
+0x00018003bd50 [.rdata] A: RegCloseKey
+0x00018003bd5e [.rdata] A: RegCreateKeyA
+0x00018003bd6e [.rdata] A: RegDeleteKeyA
+0x00018003bd7e [.rdata] A: RegEnumKeyA
+0x00018003bd8c [.rdata] A: RegOpenKeyA
+0x00018003bd9a [.rdata] A: RegOpenKeyExA
+0x00018003bdaa [.rdata] A: RegQueryValueExA
+0x00018003bdbe [.rdata] A: RegSetValueExA
+0x00018003bdce [.rdata] A: ADVAPI32.dll
+0x00018003bdde [.rdata] A: StringFromCLSID
+0x00018003bdee [.rdata] A: ole32.dll
+0x00018003bdfa [.rdata] A: RtlCaptureContext
+0x00018003be0e [.rdata] A: RtlLookupFunctionEntry
+0x00018003be28 [.rdata] A: RtlVirtualUnwind
+0x00018003be3c [.rdata] A: UnhandledExceptionFilter
+0x00018003be58 [.rdata] A: SetUnhandledExceptionFilter
+0x00018003be76 [.rdata] A: TerminateProcess
+0x00018003be8a [.rdata] A: IsProcessorFeaturePresent
+0x00018003bea6 [.rdata] A: GetSystemTimeAsFileTime
+0x00018003bec0 [.rdata] A: InitializeSListHead
+0x00018003bed6 [.rdata] A: IsDebuggerPresent
+0x00018003beea [.rdata] A: GetStartupInfoW
+0x00018003befc [.rdata] A: GetModuleHandleW
+0x00018003bf10 [.rdata] A: RaiseException
+0x00018003bf22 [.rdata] A: MultiByteToWideChar
+0x00018003bf38 [.rdata] A: HeapAlloc
+0x00018003bf44 [.rdata] A: HeapFree
+0x00018003bf50 [.rdata] A: GetProcessHeap
+0x00018003bf62 [.rdata] A: FreeLibrary
+0x00018003bf70 [.rdata] A: RtlUnwindEx
+0x00018003bf7e [.rdata] A: RtlPcToFileHeader
+0x00018003bf92 [.rdata] A: InterlockedFlushSList
+0x00018003bfaa [.rdata] A: LoadLibraryExW
+0x00018003bfbc [.rdata] A: SetLastError
+0x00018003bfcc [.rdata] A: EncodePointer
+0x00018003bfdc [.rdata] A: EnterCriticalSection
+0x00018003bff4 [.rdata] A: LeaveCriticalSection
+0x00018003c00c [.rdata] A: DeleteCriticalSection
+0x00018003c024 [.rdata] A: InitializeCriticalSectionAndSpinCount
+0x00018003c04c [.rdata] A: ExitProcess
+0x00018003c05a [.rdata] A: GetModuleHandleExW
+0x00018003c070 [.rdata] A: GetACP
+0x00018003c07a [.rdata] A: GetStdHandle
+0x00018003c08a [.rdata] A: GetFileType
+0x00018003c098 [.rdata] A: GetStringTypeW
+0x00018003c0aa [.rdata] A: LCMapStringW
+0x00018003c0ba [.rdata] A: FindClose
+0x00018003c0c6 [.rdata] A: FindFirstFileExA
+0x00018003c0da [.rdata] A: FindNextFileA
+0x00018003c0ea [.rdata] A: IsValidCodePage
+0x00018003c0fc [.rdata] A: GetOEMCP
+0x00018003c108 [.rdata] A: GetCPInfo
+0x00018003c114 [.rdata] A: GetCommandLineA
+0x00018003c126 [.rdata] A: GetCommandLineW
+0x00018003c138 [.rdata] A: GetEnvironmentStringsW
+0x00018003c152 [.rdata] A: FreeEnvironmentStringsW
+0x00018003c16c [.rdata] A: SetStdHandle
+0x00018003c17c [.rdata] A: HeapSize
+0x00018003c188 [.rdata] A: HeapReAlloc
+0x00018003c196 [.rdata] A: WriteFile
+0x00018003c1a2 [.rdata] A: GetConsoleCP
+0x00018003c1b2 [.rdata] A: GetConsoleMode
+0x00018003c1c4 [.rdata] A: SetFilePointerEx
+0x00018003c1d8 [.rdata] A: FlushFileBuffers
+0x00018003c1ec [.rdata] A: WriteConsoleW
+0x00018003c1fc [.rdata] A: CreateFileW
+0x00018002eff0 [.rdata] W: \REGISTRY\Machine\System\CurrentControlSet\SERVICES\DYNACORD_USB_AUDIO_USB
+0x000180030548 [.rdata] W: bin\amd64\MSPDB140.DLL
+0x000180031070 [.rdata] W: api-ms-win-core-fibers-l1-1-1
+0x0001800310b0 [.rdata] W: api-ms-win-core-synch-l1-2-0
+0x0001800310f0 [.rdata] W: kernel32
+0x000180031108 [.rdata] W: api-ms-
+0x000180031118 [.rdata] W: ext-ms-
+0x000180031278 [.rdata] W: (null)
+0x000180031d38 [.rdata] W: mscoree.dll
+0x000180032460 [.rdata] W: Sunday
+0x000180032470 [.rdata] W: Monday
+0x000180032480 [.rdata] W: Tuesday
+0x000180032490 [.rdata] W: Wednesday
+0x0001800324a8 [.rdata] W: Thursday
+0x0001800324c0 [.rdata] W: Friday
+0x0001800324d0 [.rdata] W: Saturday
+0x000180032548 [.rdata] W: January
+0x000180032558 [.rdata] W: February
+0x000180032570 [.rdata] W: March
+0x000180032580 [.rdata] W: April
+0x000180032590 [.rdata] W: June
+0x0001800325a0 [.rdata] W: July
+0x0001800325b0 [.rdata] W: August
+0x0001800325c0 [.rdata] W: September
+0x0001800325d8 [.rdata] W: October
+0x0001800325e8 [.rdata] W: November
+0x000180032600 [.rdata] W: December
+0x000180032628 [.rdata] W: MM/dd/yy
+0x000180032640 [.rdata] W: dddd, MMMM dd, yyyy
+0x000180032668 [.rdata] W: HH:mm:ss
+0x000180032680 [.rdata] W: en-US
+0x000180032790 [.rdata] W:          (((((                  H
+0x000180032c92 [.rdata] W:          (((((                  H
+0x000180032d90 [.rdata] W:       (                          
+0x000180032f40 [.rdata] W: api-ms-win-appmodel-runtime-l1-1-1
+0x000180032f90 [.rdata] W: api-ms-win-core-datetime-l1-1-1
+0x000180032fd0 [.rdata] W: api-ms-win-core-fibers-l1-1-1
+0x000180033010 [.rdata] W: api-ms-win-core-file-l2-1-1
+0x000180033050 [.rdata] W: api-ms-win-core-localization-l1-2-1
+0x0001800330a0 [.rdata] W: api-ms-win-core-localization-obsolete-l1-2-0
+0x000180033100 [.rdata] W: api-ms-win-core-processthreads-l1-1-2
+0x000180033150 [.rdata] W: api-ms-win-core-string-l1-1-0
+0x000180033190 [.rdata] W: api-ms-win-core-synch-l1-2-0
+0x0001800331d0 [.rdata] W: api-ms-win-core-sysinfo-l1-2-1
+0x000180033210 [.rdata] W: api-ms-win-core-winrt-l1-1-0
+0x000180033250 [.rdata] W: api-ms-win-core-xstate-l2-1-0
+0x000180033290 [.rdata] W: api-ms-win-rtcore-ntuser-window-l1-1-0
+0x0001800332e0 [.rdata] W: api-ms-win-security-systemfunctions-l1-1-0
+0x000180033340 [.rdata] W: ext-ms-win-kernel32-package-current-l1-1-0
+0x0001800333a0 [.rdata] W: ext-ms-win-ntuser-dialogbox-l1-1-0
+0x0001800333f0 [.rdata] W: ext-ms-win-ntuser-windowstation-l1-1-0
+0x000180033440 [.rdata] W: advapi32
+0x000180033458 [.rdata] W: kernel32
+0x000180033470 [.rdata] W: user32
+0x000180033578 [.rdata] W: ja-JP
+0x000180033588 [.rdata] W: zh-CN
+0x000180033598 [.rdata] W: ko-KR
+0x0001800335a8 [.rdata] W: zh-TW
+0x000180034438 [.rdata] W: zh-CHS
+0x000180034638 [.rdata] W: ar-SA
+0x000180034648 [.rdata] W: bg-BG
+0x000180034658 [.rdata] W: ca-ES
+0x000180034668 [.rdata] W: cs-CZ
+0x000180034678 [.rdata] W: da-DK
+0x000180034688 [.rdata] W: de-DE
+0x000180034698 [.rdata] W: el-GR
+0x0001800346a8 [.rdata] W: fi-FI
+0x0001800346b8 [.rdata] W: fr-FR
+0x0001800346c8 [.rdata] W: he-IL
+0x0001800346d8 [.rdata] W: hu-HU
+0x0001800346e8 [.rdata] W: is-IS
+0x0001800346f8 [.rdata] W: it-IT
+0x000180034708 [.rdata] W: nl-NL
+0x000180034718 [.rdata] W: nb-NO
+0x000180034728 [.rdata] W: pl-PL
+0x000180034738 [.rdata] W: pt-BR
+0x000180034748 [.rdata] W: ro-RO
+0x000180034758 [.rdata] W: ru-RU
+0x000180034768 [.rdata] W: hr-HR
+0x000180034778 [.rdata] W: sk-SK
+0x000180034788 [.rdata] W: sq-AL
+0x000180034798 [.rdata] W: sv-SE
+0x0001800347a8 [.rdata] W: th-TH
+0x0001800347b8 [.rdata] W: tr-TR
+0x0001800347c8 [.rdata] W: ur-PK
+0x0001800347d8 [.rdata] W: id-ID
+0x0001800347e8 [.rdata] W: uk-UA
+0x0001800347f8 [.rdata] W: be-BY
+0x000180034808 [.rdata] W: sl-SI
+0x000180034818 [.rdata] W: et-EE
+0x000180034828 [.rdata] W: lv-LV
+0x000180034838 [.rdata] W: lt-LT
+0x000180034848 [.rdata] W: fa-IR
+0x000180034858 [.rdata] W: vi-VN
+0x000180034868 [.rdata] W: hy-AM
+0x000180034878 [.rdata] W: az-AZ-Latn
+0x000180034890 [.rdata] W: eu-ES
+0x0001800348a0 [.rdata] W: mk-MK
+0x0001800348b0 [.rdata] W: tn-ZA
+0x0001800348c0 [.rdata] W: xh-ZA
+0x0001800348d0 [.rdata] W: zu-ZA
+0x0001800348e0 [.rdata] W: af-ZA
+0x0001800348f0 [.rdata] W: ka-GE
+0x000180034900 [.rdata] W: fo-FO
+0x000180034910 [.rdata] W: hi-IN
+0x000180034920 [.rdata] W: mt-MT
+0x000180034930 [.rdata] W: se-NO
+0x000180034940 [.rdata] W: ms-MY
+0x000180034950 [.rdata] W: kk-KZ
+0x000180034960 [.rdata] W: ky-KG
+0x000180034970 [.rdata] W: sw-KE
+0x000180034980 [.rdata] W: uz-UZ-Latn
+0x000180034998 [.rdata] W: tt-RU
+0x0001800349a8 [.rdata] W: bn-IN
+0x0001800349b8 [.rdata] W: pa-IN
+0x0001800349c8 [.rdata] W: gu-IN
+0x0001800349d8 [.rdata] W: ta-IN
+0x0001800349e8 [.rdata] W: te-IN
+0x0001800349f8 [.rdata] W: kn-IN
+0x000180034a08 [.rdata] W: ml-IN
+0x000180034a18 [.rdata] W: mr-IN
+0x000180034a28 [.rdata] W: sa-IN
+0x000180034a38 [.rdata] W: mn-MN
+0x000180034a48 [.rdata] W: cy-GB
+0x000180034a58 [.rdata] W: gl-ES
+0x000180034a68 [.rdata] W: kok-IN
+0x000180034a78 [.rdata] W: syr-SY
+0x000180034a88 [.rdata] W: div-MV
+0x000180034a98 [.rdata] W: quz-BO
+0x000180034aa8 [.rdata] W: ns-ZA
+0x000180034ab8 [.rdata] W: mi-NZ
+0x000180034ac8 [.rdata] W: ar-IQ
+0x000180034ad8 [.rdata] W: de-CH
+0x000180034ae8 [.rdata] W: en-GB
+0x000180034af8 [.rdata] W: es-MX
+0x000180034b08 [.rdata] W: fr-BE
+0x000180034b18 [.rdata] W: it-CH
+0x000180034b28 [.rdata] W: nl-BE
+0x000180034b38 [.rdata] W: nn-NO
+0x000180034b48 [.rdata] W: pt-PT
+0x000180034b58 [.rdata] W: sr-SP-Latn
+0x000180034b70 [.rdata] W: sv-FI
+0x000180034b80 [.rdata] W: az-AZ-Cyrl
+0x000180034b98 [.rdata] W: se-SE
+0x000180034ba8 [.rdata] W: ms-BN
+0x000180034bb8 [.rdata] W: uz-UZ-Cyrl
+0x000180034bd0 [.rdata] W: quz-EC
+0x000180034be0 [.rdata] W: ar-EG
+0x000180034bf0 [.rdata] W: zh-HK
+0x000180034c00 [.rdata] W: de-AT
+0x000180034c10 [.rdata] W: en-AU
+0x000180034c20 [.rdata] W: es-ES
+0x000180034c30 [.rdata] W: fr-CA
+0x000180034c40 [.rdata] W: sr-SP-Cyrl
+0x000180034c58 [.rdata] W: se-FI
+0x000180034c68 [.rdata] W: quz-PE
+0x000180034c78 [.rdata] W: ar-LY
+0x000180034c88 [.rdata] W: zh-SG
+0x000180034c98 [.rdata] W: de-LU
+0x000180034ca8 [.rdata] W: en-CA
+0x000180034cb8 [.rdata] W: es-GT
+0x000180034cc8 [.rdata] W: fr-CH
+0x000180034cd8 [.rdata] W: hr-BA
+0x000180034ce8 [.rdata] W: smj-NO
+0x000180034cf8 [.rdata] W: ar-DZ
+0x000180034d08 [.rdata] W: zh-MO
+0x000180034d18 [.rdata] W: de-LI
+0x000180034d28 [.rdata] W: en-NZ
+0x000180034d38 [.rdata] W: es-CR
+0x000180034d48 [.rdata] W: fr-LU
+0x000180034d58 [.rdata] W: bs-BA-Latn
+0x000180034d70 [.rdata] W: smj-SE
+0x000180034d80 [.rdata] W: ar-MA
+0x000180034d90 [.rdata] W: en-IE
+0x000180034da0 [.rdata] W: es-PA
+0x000180034db0 [.rdata] W: fr-MC
+0x000180034dc0 [.rdata] W: sr-BA-Latn
+0x000180034dd8 [.rdata] W: sma-NO
+0x000180034de8 [.rdata] W: ar-TN
+0x000180034df8 [.rdata] W: en-ZA
+0x000180034e08 [.rdata] W: es-DO
+0x000180034e18 [.rdata] W: sr-BA-Cyrl
+0x000180034e30 [.rdata] W: sma-SE
+0x000180034e40 [.rdata] W: ar-OM
+0x000180034e50 [.rdata] W: en-JM
+0x000180034e60 [.rdata] W: es-VE
+0x000180034e70 [.rdata] W: sms-FI
+0x000180034e80 [.rdata] W: ar-YE
+0x000180034e90 [.rdata] W: en-CB
+0x000180034ea0 [.rdata] W: es-CO
+0x000180034eb0 [.rdata] W: smn-FI
+0x000180034ec0 [.rdata] W: ar-SY
+0x000180034ed0 [.rdata] W: en-BZ
+0x000180034ee0 [.rdata] W: es-PE
+0x000180034ef0 [.rdata] W: ar-JO
+0x000180034f00 [.rdata] W: en-TT
+0x000180034f10 [.rdata] W: es-AR
+0x000180034f20 [.rdata] W: ar-LB
+0x000180034f30 [.rdata] W: en-ZW
+0x000180034f40 [.rdata] W: es-EC
+0x000180034f50 [.rdata] W: ar-KW
+0x000180034f60 [.rdata] W: en-PH
+0x000180034f70 [.rdata] W: es-CL
+0x000180034f80 [.rdata] W: ar-AE
+0x000180034f90 [.rdata] W: es-UY
+0x000180034fa0 [.rdata] W: ar-BH
+0x000180034fb0 [.rdata] W: es-PY
+0x000180034fc0 [.rdata] W: ar-QA
+0x000180034fd0 [.rdata] W: es-BO
+0x000180034fe0 [.rdata] W: es-SV
+0x000180034ff0 [.rdata] W: es-HN
+0x000180035000 [.rdata] W: es-NI
+0x000180035010 [.rdata] W: es-PR
+0x000180035020 [.rdata] W: zh-CHT
+0x000180035e80 [.rdata] W: af-za
+0x000180035e90 [.rdata] W: ar-ae
+0x000180035ea0 [.rdata] W: ar-bh
+0x000180035eb0 [.rdata] W: ar-dz
+0x000180035ec0 [.rdata] W: ar-eg
+0x000180035ed0 [.rdata] W: ar-iq
+0x000180035ee0 [.rdata] W: ar-jo
+0x000180035ef0 [.rdata] W: ar-kw
+0x000180035f00 [.rdata] W: ar-lb
+0x000180035f10 [.rdata] W: ar-ly
+0x000180035f20 [.rdata] W: ar-ma
+0x000180035f30 [.rdata] W: ar-om
+0x000180035f40 [.rdata] W: ar-qa
+0x000180035f50 [.rdata] W: ar-sa
+0x000180035f60 [.rdata] W: ar-sy
+0x000180035f70 [.rdata] W: ar-tn
+0x000180035f80 [.rdata] W: ar-ye
+0x000180035f90 [.rdata] W: az-az-cyrl
+0x000180035fa8 [.rdata] W: az-az-latn
+0x000180035fc0 [.rdata] W: be-by
+0x000180035fd0 [.rdata] W: bg-bg
+0x000180035fe0 [.rdata] W: bn-in
+0x000180035ff0 [.rdata] W: bs-ba-latn
+0x000180036008 [.rdata] W: ca-es
+0x000180036018 [.rdata] W: cs-cz
+0x000180036028 [.rdata] W: cy-gb
+0x000180036038 [.rdata] W: da-dk
+0x000180036048 [.rdata] W: de-at
+0x000180036058 [.rdata] W: de-ch
+0x000180036068 [.rdata] W: de-de
+0x000180036078 [.rdata] W: de-li
+0x000180036088 [.rdata] W: de-lu
+0x000180036098 [.rdata] W: div-mv
+0x0001800360a8 [.rdata] W: el-gr
+0x0001800360b8 [.rdata] W: en-au
+0x0001800360c8 [.rdata] W: en-bz
+0x0001800360d8 [.rdata] W: en-ca
+0x0001800360e8 [.rdata] W: en-cb
+0x0001800360f8 [.rdata] W: en-gb
+0x000180036108 [.rdata] W: en-ie
+0x000180036118 [.rdata] W: en-jm
+0x000180036128 [.rdata] W: en-nz
+0x000180036138 [.rdata] W: en-ph
+0x000180036148 [.rdata] W: en-tt
+0x000180036158 [.rdata] W: en-us
+0x000180036168 [.rdata] W: en-za
+0x000180036178 [.rdata] W: en-zw
+0x000180036188 [.rdata] W: es-ar
+0x000180036198 [.rdata] W: es-bo
+0x0001800361a8 [.rdata] W: es-cl
+0x0001800361b8 [.rdata] W: es-co
+0x0001800361c8 [.rdata] W: es-cr
+0x0001800361d8 [.rdata] W: es-do
+0x0001800361e8 [.rdata] W: es-ec
+0x0001800361f8 [.rdata] W: es-es
+0x000180036208 [.rdata] W: es-gt
+0x000180036218 [.rdata] W: es-hn
+0x000180036228 [.rdata] W: es-mx
+0x000180036238 [.rdata] W: es-ni
+0x000180036248 [.rdata] W: es-pa
+0x000180036258 [.rdata] W: es-pe
+0x000180036268 [.rdata] W: es-pr
+0x000180036278 [.rdata] W: es-py
+0x000180036288 [.rdata] W: es-sv
+0x000180036298 [.rdata] W: es-uy
+0x0001800362a8 [.rdata] W: es-ve
+0x0001800362b8 [.rdata] W: et-ee
+0x0001800362c8 [.rdata] W: eu-es
+0x0001800362d8 [.rdata] W: fa-ir
+0x0001800362e8 [.rdata] W: fi-fi
+0x0001800362f8 [.rdata] W: fo-fo
+0x000180036308 [.rdata] W: fr-be
+0x000180036318 [.rdata] W: fr-ca
+0x000180036328 [.rdata] W: fr-ch
+0x000180036338 [.rdata] W: fr-fr
+0x000180036348 [.rdata] W: fr-lu
+0x000180036358 [.rdata] W: fr-mc
+0x000180036368 [.rdata] W: gl-es
+0x000180036378 [.rdata] W: gu-in
+0x000180036388 [.rdata] W: he-il
+0x000180036398 [.rdata] W: hi-in
+0x0001800363a8 [.rdata] W: hr-ba
+0x0001800363b8 [.rdata] W: hr-hr
+0x0001800363c8 [.rdata] W: hu-hu
+0x0001800363d8 [.rdata] W: hy-am
+0x0001800363e8 [.rdata] W: id-id
+0x0001800363f8 [.rdata] W: is-is
+0x000180036408 [.rdata] W: it-ch
+0x000180036418 [.rdata] W: it-it
+0x000180036428 [.rdata] W: ja-jp
+0x000180036438 [.rdata] W: ka-ge
+0x000180036448 [.rdata] W: kk-kz
+0x000180036458 [.rdata] W: kn-in
+0x000180036468 [.rdata] W: kok-in
+0x000180036478 [.rdata] W: ko-kr
+0x000180036488 [.rdata] W: ky-kg
+0x000180036498 [.rdata] W: lt-lt
+0x0001800364a8 [.rdata] W: lv-lv
+0x0001800364b8 [.rdata] W: mi-nz
+0x0001800364c8 [.rdata] W: mk-mk
+0x0001800364d8 [.rdata] W: ml-in
+0x0001800364e8 [.rdata] W: mn-mn
+0x0001800364f8 [.rdata] W: mr-in
+0x000180036508 [.rdata] W: ms-bn
+0x000180036518 [.rdata] W: ms-my
+0x000180036528 [.rdata] W: mt-mt
+0x000180036538 [.rdata] W: nb-no
+0x000180036548 [.rdata] W: nl-be
+0x000180036558 [.rdata] W: nl-nl
+0x000180036568 [.rdata] W: nn-no
+0x000180036578 [.rdata] W: ns-za
+0x000180036588 [.rdata] W: pa-in
+0x000180036598 [.rdata] W: pl-pl
+0x0001800365a8 [.rdata] W: pt-br
+0x0001800365b8 [.rdata] W: pt-pt
+0x0001800365c8 [.rdata] W: quz-bo
+0x0001800365d8 [.rdata] W: quz-ec
+0x0001800365e8 [.rdata] W: quz-pe
+0x0001800365f8 [.rdata] W: ro-ro
+0x000180036608 [.rdata] W: ru-ru
+0x000180036618 [.rdata] W: sa-in
+0x000180036628 [.rdata] W: se-fi
+0x000180036638 [.rdata] W: se-no
+0x000180036648 [.rdata] W: se-se
+0x000180036658 [.rdata] W: sk-sk
+0x000180036668 [.rdata] W: sl-si
+0x000180036678 [.rdata] W: sma-no
+0x000180036688 [.rdata] W: sma-se
+0x000180036698 [.rdata] W: smj-no
+0x0001800366a8 [.rdata] W: smj-se
+0x0001800366b8 [.rdata] W: smn-fi
+0x0001800366c8 [.rdata] W: sms-fi
+0x0001800366d8 [.rdata] W: sq-al
+0x0001800366e8 [.rdata] W: sr-ba-cyrl
+0x000180036700 [.rdata] W: sr-ba-latn
+0x000180036718 [.rdata] W: sr-sp-cyrl
+0x000180036730 [.rdata] W: sr-sp-latn
+0x000180036748 [.rdata] W: sv-fi
+0x000180036758 [.rdata] W: sv-se
+0x000180036768 [.rdata] W: sw-ke
+0x000180036778 [.rdata] W: syr-sy
+0x000180036788 [.rdata] W: ta-in
+0x000180036798 [.rdata] W: te-in
+0x0001800367a8 [.rdata] W: th-th
+0x0001800367b8 [.rdata] W: tn-za
+0x0001800367c8 [.rdata] W: tr-tr
+0x0001800367d8 [.rdata] W: tt-ru
+0x0001800367e8 [.rdata] W: uk-ua
+0x0001800367f8 [.rdata] W: ur-pk
+0x000180036808 [.rdata] W: uz-uz-cyrl
+0x000180036820 [.rdata] W: uz-uz-latn
+0x000180036838 [.rdata] W: vi-vn
+0x000180036848 [.rdata] W: xh-za
+0x000180036858 [.rdata] W: zh-chs
+0x000180036868 [.rdata] W: zh-cht
+0x000180036878 [.rdata] W: zh-cn
+0x000180036888 [.rdata] W: zh-hk
+0x000180036898 [.rdata] W: zh-mo
+0x0001800368a8 [.rdata] W: zh-sg
+0x0001800368b8 [.rdata] W: zh-tw
+0x0001800368c8 [.rdata] W: zu-za
+0x000180038378 [.rdata] W: CONOUT$
+0x0001800b8bea [.data ] A:                           
+0x0001800b8cca [.data ] A: abcdefghijklmnopqrstuvwxyz
+0x0001800b8cea [.data ] A: ABCDEFGHIJKLMNOPQRSTUVWXYZ
+0x0001800b8f02 [.data ] A:                           
+0x0001800b8ff1 [.data ] A: abcdefghijklmnopqrstuvwxyz
+0x0001800b9011 [.data ] A: ABCDEFGHIJKLMNOPQRSTUVWXYZ
+0x0001800b9190 [.data ] A: .?AUINonDelegatingUnknown@@
+0x0001800b91c0 [.data ] A: .?AVCUnknown@@
+0x0001800b91e0 [.data ] A: .?AVCBaseObject@@
+0x0001800b9208 [.data ] A: .?AUIUnknown@@
+0x0001800b9228 [.data ] A: .?AUIClassFactory@@
+0x0001800b9250 [.data ] A: .?AVCClassFactory@@
+0x0001800b9278 [.data ] A: .?AVPGObject@@
+0x0001800b9298 [.data ] A: .?AVPGString@@
+0x0001800b92b8 [.data ] A: .?AVAsioRegistry@@
+0x0001800b92e0 [.data ] A: .?AUIASIO@@
+0x0001800b9300 [.data ] A: .?AVPGAsioDriver@@
+0x0001800b9328 [.data ] A: .?AVPGDeviceManager@@
+0x0001800b9350 [.data ] A: .?AVPGDeviceProxy@@
+0x0001800b9378 [.data ] A: .?AVPGTimestampFilter@@
+0x0001800b93a0 [.data ] A: .?AVPGWinDevice@@
+0x0001800b93c8 [.data ] A: .?AVPGCollection@@
+0x0001800b93f0 [.data ] A: .?AVPtThread@Core@@
+0x0001800b9418 [.data ] A: .?AVObject@@
+0x0001800b9438 [.data ] A: .?AVNoCopy@Core@@
+0x0001800b9460 [.data ] A: .?AVMutex@@
+0x0001800b9480 [.data ] A: .?AVtype_info@@
+0x0001800b94a0 [.data ] A: .?AVbad_alloc@std@@
+0x0001800b94c8 [.data ] A: .?AVexception@std@@
+0x0001800b94f0 [.data ] A: .?AVbad_array_new_length@std@@
+0x0001800b9520 [.data ] A: .?AVbad_exception@std@@

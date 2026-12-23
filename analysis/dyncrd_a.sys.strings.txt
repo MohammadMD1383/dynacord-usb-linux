@@ -1,0 +1,245 @@
+0x0001800100d0 [.rdata] A: 23:01:05
+0x0001800100e0 [.rdata] A: Nov 25 2019
+0x0001800100f0 [.rdata] A: 2.9.95.2
+0x000180010100 [.rdata] A: UNLOAD DriverUnload(MME/KS/WDM) %s built:%s - %s
+0x000180010138 [.rdata] A: MMEDriver
+0x000180010148 [.rdata] A: 23:01:05
+0x000180010158 [.rdata] A: Nov 25 2019
+0x000180010168 [.rdata] A: 2.9.95.2
+0x000180010178 [.rdata] A: LOAD DriverEntry (MME/KS/WDM) %s built:%s - %s
+0x0001800101a8 [.rdata] A: AddDevice - DriverObject:%p PhysicalDeviceObject:%p
+0x0001800101e0 [.rdata] A: KeGetPdoFromFdo
+0x0001800101f0 [.rdata] A: MME StartDevice - pFdo:%p pPdo:%p
+0x000180010218 [.rdata] A: exit Error StartDevice - pPdo is NULL pFdo:%p Irp:%p
+0x000180010250 [.rdata] A: exit Error StartDevice - pcMMEAdapter is NULL DeviceObject:%p Irp:%p
+0x000180010298 [.rdata] A: StartDevice-error
+0x0001800102b0 [.rdata] A: exit StartDevice - DeviceObject:%p Irp:%p
+0x0001800102e0 [.rdata] A: WARNING registryGetLong failed %ws %ws default:%d
+0x000180010318 [.rdata] A: WARNING registryGetQWord failed %ws %ws default:%d
+0x000180010350 [.rdata] A: WARNING registrySetLong failed %ws %ws value:%d error:%08X
+0x000180010390 [.rdata] A: WARNING registrySetString failed %ws %ws string:%s error:%08X
+0x0001800103d0 [.rdata] A: WARNING registrySetQuad failed %ws %ws value:%I64d error:%08X
+0x000180010410 [.rdata] A: WARNING registryWriteBinary failed %ws %ws len:%d error:%08X
+0x000180010450 [.rdata] A: ...RegValue not written - STATUS_INVALID_PARAMETER
+0x000180010488 [.rdata] A: ...RegValue not written - STATUS_OBJECT_NAME_NOT_FOUND
+0x0001800104c0 [.rdata] A: ...RegValue not written
+0x0001800104e0 [.rdata] A: reg_query_binary dest:%p max:%d
+0x000180010508 [.rdata] A: reg_query_binary %ws %d %p %d %p %p
+0x000180010530 [.rdata] A: WARNING registryReadBinary failed %ws %ws status:%08X
+0x000180010568 [.rdata] A: registryReadBinary status:%08X
+0x000180010588 [.rdata] A: IRP_MN_START_DEVICE                 
+0x0001800105b0 [.rdata] A: IRP_MN_QUERY_REMOVE_DEVICE          
+0x0001800105d8 [.rdata] A: IRP_MN_REMOVE_DEVICE                
+0x000180010600 [.rdata] A: IRP_MN_CANCEL_REMOVE_DEVICE         
+0x000180010628 [.rdata] A: IRP_MN_STOP_DEVICE                  
+0x000180010650 [.rdata] A: IRP_MN_QUERY_STOP_DEVICE            
+0x000180010678 [.rdata] A: IRP_MN_CANCEL_STOP_DEVICE           
+0x0001800106a0 [.rdata] A: IRP_MN_QUERY_DEVICE_RELATIONS       
+0x0001800106c8 [.rdata] A: IRP_MN_QUERY_INTERFACE              
+0x0001800106f0 [.rdata] A: IRP_MN_QUERY_CAPABILITIES           
+0x000180010718 [.rdata] A: IRP_MN_QUERY_RESOURCES              
+0x000180010740 [.rdata] A: IRP_MN_QUERY_RESOURCE_REQUIREMENTS  
+0x000180010768 [.rdata] A: IRP_MN_QUERY_DEVICE_TEXT            
+0x000180010790 [.rdata] A: IRP_MN_FILTER_RESOURCE_REQUIREMENTS 
+0x0001800107b8 [.rdata] A: IRP_MN_READ_CONFIG                  
+0x0001800107e0 [.rdata] A: IRP_MN_WRITE_CONFIG                 
+0x000180010808 [.rdata] A: IRP_MN_EJECT                        
+0x000180010830 [.rdata] A: IRP_MN_SET_LOCK                     
+0x000180010858 [.rdata] A: IRP_MN_QUERY_ID                     
+0x000180010880 [.rdata] A: IRP_MN_QUERY_PNP_DEVICE_STATE       
+0x0001800108a8 [.rdata] A: IRP_MN_QUERY_BUS_INFORMATION        
+0x0001800108d0 [.rdata] A: IRP_MN_DEVICE_USAGE_NOTIFICATION    
+0x0001800108f8 [.rdata] A: IRP_MN_SURPRISE_REMOVAL             
+0x000180010920 [.rdata] A: IRP_MN_QUERY_LEGACY_BUS_INFORMATION(0x18) 
+0x000180010950 [.rdata] A: IRP_MN_DEVICE_ENUMERATED
+0x000180010970 [.rdata] A: Unknown PNP Code
+0x000180010988 [.rdata] A: keGetPnpCodeText
+0x0001800109a0 [.rdata] A: %s unknown pnp code 0x%08X (%d)
+0x0001800109c8 [.rdata] A: IRP_MN_WAIT_WAKE
+0x0001800109e0 [.rdata] A: IRP_MN_POWER_SEQUENCE
+0x0001800109f8 [.rdata] A: IRP_MN_SET_POWER
+0x000180010a10 [.rdata] A: IRP_MN_QUERY_POWER
+0x000180010a28 [.rdata] A: Unknown Power Code
+0x000180010a40 [.rdata] A: keGetPowerCodeText
+0x000180010a58 [.rdata] A: %s unknown power code 0x%08X (%d)
+0x000180010aaf [.rdata] A: DMMEAdapter::~MMEAdapter
+0x000180010af0 [.rdata] A: MMEAdapter::callUSBDriver
+0x000180010b10 [.rdata] A: %s !mUSBDeviceObject
+0x000180010b28 [.rdata] A: MMEAdapter::callUSBDriver
+0x000180010b48 [.rdata] A: %s !mCallIrp
+0x000180010b58 [.rdata] A: MMEAdapter::callUSBDriver
+0x000180010b78 [.rdata] A: %s mCallIrpDeleteRequested
+0x000180010b98 [.rdata] A: MMEAdapter::OnDispatch
+0x000180010bb0 [.rdata] A: %s MmeDispatchCode::Attached
+0x000180010bd0 [.rdata] A: MMEAdapter::OnDispatch
+0x000180010be8 [.rdata] A: %s MmeDispatchCode::Detached
+0x000180010c08 [.rdata] A: MMEAdapter::OnDispatch
+0x000180010c20 [.rdata] A: %s MmeDispatchCode::PreventFurtherDriverCalls
+0x000180010c50 [.rdata] A: MMEAdapter::OnDispatch
+0x000180010c70 [.rdata] A: %s MmeDispatchCode::PreventFurtherDriverCalls mCallIrpDeleteRequested = true
+0x000180010cc0 [.rdata] A: MMEAdapter::OnDispatch
+0x000180010ce0 [.rdata] A: %s MmeDispatchCode::PreventFurtherDriverCalls IoFreeIrp self->m_pCallIrp:%p
+0x000180010d30 [.rdata] A: MMEAdapter::OnDispatch
+0x000180010d48 [.rdata] A: %s unknown code:%d
+0x000180010d60 [.rdata] A: MMEAdapter::onVirtualCableIOFunction pAdapter->mReqSync.tryLock() failed
+0x000180010db0 [.rdata] A: MMEAdapter::checkExchangeDataFnc pAdapter->mReqSync.tryLock() failed
+0x000180010df8 [.rdata] A: MMEAdapter::checkExchangeData not attached yet
+0x000180010e28 [.rdata] A: +MMEAdapter(%p)::setWaveRunning(%d)
+0x000180010e50 [.rdata] A: -MMEAdapter(%p)::setWaveRunning(%d)
+0x000180010ed0 [.rdata] A: ExclInputs lenMME:%d wdmBufferSize:%d
+0x000180010f00 [.rdata] A: MMEDMAEmulator(%p)::onInputVirtualCable ERROR mWDMChannels(%d) != nChannels(%d)
+0x000180010f60 [.rdata] A: MMEDMAEmulator::onInput - lenMMEInBytes(%d) > wdmBufferSize(%d)
+0x000180010fa8 [.rdata] A: MMEDMAEmulator::onInput (frames1+frames2) != numFrames
+0x000180010fe0 [.rdata] A: MMEDMAEmulator(%p)::initStream pWaveStream:%p nChannels:%d bitsPerSample:%d channelOffset:%d
+0x000180011040 [.rdata] A: MMEDMAEmulator::initStream pWaveStream->getAttachChannels(cCS) failed
+0x000180011088 [.rdata] A: mWDMChannels:%d mUSBChannels:%d
+0x0001800110b0 [.rdata] A: MMEDMAEmulator::initStream ERROR invalid bitsPerSample:%d
+0x0001800111d0 [.rdata] A: WdmTopology::addNode out of nodes
+0x0001800111f8 [.rdata] A: WdmTopology::getDescriptor - init data
+0x000180011220 [.rdata] A: automation table generated
+0x000180011240 [.rdata] A: added property item
+0x000180011258 [.rdata] A: MMETopology(%p)::GetDescription SubDeviceID:%d
+0x000180011288 [.rdata] A: BasicSupportHandler
+0x0001800112a0 [.rdata] A: PropertyHandler_Level PropertyRequest:%p
+0x0001800112d0 [.rdata] A: MajorTarget:%p
+0x0001800112e0 [.rdata] A: MinorTarget:%p
+0x0001800112f0 [.rdata] A: Node:%d
+0x0001800112fc [.rdata] A: %s %p
+0x000180011308 [.rdata] A: Verb:%d
+0x000180011318 [.rdata] A: InstanceSize:%d
+0x000180011330 [.rdata] A: Instance:%p
+0x000180011340 [.rdata] A: ValueSize:%d
+0x000180011350 [.rdata] A: Value:%p
+0x000180011360 [.rdata] A: Irp:%p
+0x000180011368 [.rdata] A: MyPropertyHandler_FriendlyName
+0x000180011388 [.rdata] A: MajorTarget %p
+0x000180011398 [.rdata] A: MinorTarget %p
+0x0001800113a8 [.rdata] A: Node %d
+0x0001800113b8 [.rdata] A: PropertyItem %p
+0x0001800113d0 [.rdata] A: Verb %d
+0x0001800113e0 [.rdata] A: InstanceSize %d
+0x0001800113f8 [.rdata] A: Instance %p
+0x000180011408 [.rdata] A: ValueSize %d
+0x000180011418 [.rdata] A: Value %p
+0x000180011428 [.rdata] A: Irp %p
+0x000180011468 [.rdata] A: auds
+0x000180011590 [.rdata] A: No Inputs or Outputs for system sound found.
+0x0001800115c0 [.rdata] A: !mMMEAdapter
+0x0001800115d0 [.rdata] A: ...!ResultantFormatLength
+0x0001800115f0 [.rdata] A: MMEWave::DataRangeIntersection !pClientDataRange
+0x000180011630 [.rdata] A: MMEWave::DataRangeIntersection pClientDataRange->FormatSize != sizeof(KSDATARANGE_AUDIO)
+0x000180011690 [.rdata] A: MMEWave::DataRangeIntersection !IsEqualGUIDAligned(pClientDataRange->MajorFormat, KSDATAFORMAT_TYPE_AUDIO )
+0x000180011700 [.rdata] A: MMEWave::DataRangeIntersection !IsEqualGUIDAligned(pClientDataRange->SubFormat, KSDATAFORMAT_SUBTYPE_PCM )
+0x000180011770 [.rdata] A: MMEWave::DataRangeIntersection !pMyDataRange
+0x0001800117a0 [.rdata] A: MMEWave::DataRangeIntersection pMyDataRange->FormatSize != sizeof(KSDATARANGE_AUDIO)
+0x000180011800 [.rdata] A: MMEWave::DataRangeIntersection !IsEqualGUIDAligned(pMyDataRange->MajorFormat, KSDATAFORMAT_TYPE_AUDIO )
+0x000180011870 [.rdata] A: MMEWave::DataRangeIntersection !IsEqualGUIDAligned(pMyDataRange->SubFormat, KSDATAFORMAT_SUBTYPE_PCM )
+0x0001800118d8 [.rdata] A: MMEWave::DataRangeIntersection !pPinDescriptor
+0x000180011908 [.rdata] A: ...OutputBufferLength < sizeRequired
+0x000180011930 [.rdata] A: ...!ResultantFormatPtr
+0x000180011948 [.rdata] A: ...cDataRangeIntersection.MaximumChannels < 2
+0x000180011980 [.rdata] A: ...cDataRangeIntersection.MinimumBitsPerSample > cDataRangeIntersection.MaximumBitsPerSample
+0x0001800119e0 [.rdata] A: ...cDataRangeIntersection.MinimumSampleFrequency > cDataRangeIntersection.MaximumSampleFrequency
+0x000180011a48 [.rdata] A: new MMEWaveStream subdeviceid:%d type:%d channelOffset:%d
+0x000180011a88 [.rdata] A: mMMEAdapter is NULL
+0x000180011aa0 [.rdata] A: mMMEAdapter is NULL
+0x000180011ab8 [.rdata] A: MME: mMMEAdapter->getHWDeviceInfo() returned NULL
+0x000180011af0 [.rdata] A: MME: SoundDevices MixPre -> use config 1
+0x000180011b20 [.rdata] A: MME: Error: SoundDevices MixPre -> has no config 1
+0x000180011b58 [.rdata] A: MMEWave::createDescriptor MmeAdapterType_VirtualCable
+0x000180011b90 [.rdata] A: WDM fillDescriptor sr:%d
+0x000180011c5f [.rdata] A: DMMEWaveStream::SetNotificationFreq interval:%d framingsize:%d m_uSampleSize:%d
+0x000180011cb0 [.rdata] A: ...iFrequency:%d mNotificationInterval:%d framingsize:%d
+0x000180011cf0 [.rdata] A: ...iFrequency:%d mNotificationInterval:%d framingsize:%d
+0x000180011d30 [.rdata] A: START STREAM : Capture
+0x000180011d48 [.rdata] A: START STREAM : Render
+0x000180011d60 [.rdata] A: START STREAM : other stream is not running -> allow change but mark other for reconfig
+0x000180011db8 [.rdata] A: START STREAM : check other stream frequency
+0x000180011de8 [.rdata] A: !mbSetFormatCalled
+0x000180011e00 [.rdata] A: SetFormat returned %08X
+0x000180011e20 [.rdata] A: KSSTATE_STOP render:%p capture:%p
+0x000180011e98 [.rdata] A: ReqSync::term
+0x000180011ea8 [.rdata] A: ReqSync::lock() is currently locked...
+0x000180011ed0 [.rdata] A: ...got it
+0x000180011ee0 [.rdata] A: AudioSM::init nChannels is 0
+0x000180011f00 [.rdata] A: AudioSM::init nChannels is %d
+0x000180011f20 [.rdata] A: AudioSM::init mMonoChannels is %d
+0x000180011f48 [.rdata] A: AudioLoopBackQ::writeSamples
+0x000180011f68 [.rdata] A: %s overflow %p %d available:%d
+0x000180011f88 [.rdata] A: KeWaitForEvent - invalid IRQ Level %d / timeout %d /ID %d
+0x000180011fc8 [.rdata] A: PtCore::init already initialised
+0x000180011ff0 [.rdata] A: Core::term();
+0x000180012008 [.rdata] A: Core::term
+0x000180012018 [.rdata] A: %s - init not called or term already called
+0x000180012048 [.rdata] A: Core::term
+0x000180012058 [.rdata] A: threadSleep: KeDelayExecutionThread returned ntStatus:%08X
+0x000180012098 [.rdata] A: Core::threadsTerm
+0x0001800120ac [.rdata] A: %s %p
+0x0001800120b8 [.rdata] A: Core::PtThread::PtThread
+0x0001800120d8 [.rdata] A: %s DriverMainThread
+0x0001800120f0 [.rdata] A: Core::PtThread::create
+0x000180012108 [.rdata] A: %s - already created
+0x000180012120 [.rdata] A: PtThread::queueMessage retry
+0x000180012140 [.rdata] A: Core::PtThread::runMessageLoop
+0x000180012160 [.rdata] A: %s enableMessaging() failed
+0x000180012180 [.rdata] A: Core::PtThread::getMessage
+0x0001800121a0 [.rdata] A: %s mMessageState %d unexpected
+0x0001800121c0 [.rdata] A: c:\development\libraries\ptcore\ptthread.cpp
+0x0001800121f0 [.rdata] A: isCurrentThread()
+0x000180012208 [.rdata] A: Assertion failed %s in %s %d
+0x000180012228 [.rdata] A: c:\development\libraries\ptcore\ptobject.cpp
+0x000180012258 [.rdata] A: mRefCounter == 0
+0x000180012270 [.rdata] A: Assertion failed %s in %s %d
+0x000180012290 [.rdata] A: c:\development\libraries\ptcore\ptobject.cpp
+0x0001800122c0 [.rdata] A: value >= 0
+0x0001800122d0 [.rdata] A: Assertion failed %s in %s %d
+0x0001800122f0 [.rdata] A: semaphoreAcquire
+0x000180012308 [.rdata] A: ALERT %s called in DPC
+0x000180012320 [.rdata] A: Core::Array::getIndexOf
+0x000180012338 [.rdata] A: %s pItem not aligned
+0x000180012350 [.rdata] A: Core::Array::addUnsorted
+0x000180012370 [.rdata] A: %s out of memory
+0x0001800123ec [.rdata] A: GCTL
+0x0001800123f8 [.rdata] A: .text
+0x000180012408 [.rdata] A: .text$mn
+0x00018001241c [.rdata] A: .idata$5
+0x000180012430 [.rdata] A: .rdata
+0x000180012440 [.rdata] A: .rdata$zzzdbg
+0x000180012458 [.rdata] A: .xdata
+0x000180012468 [.rdata] A: .data
+0x000180012478 [.rdata] A: .bss
+0x000180012488 [.rdata] A: .pdata
+0x000180012498 [.rdata] A: .idata$2
+0x0001800124ac [.rdata] A: .idata$3
+0x0001800124c0 [.rdata] A: .idata$4
+0x0001800124d4 [.rdata] A: .idata$6
+0x0001800124e8 [.rdata] A: .rsrc$01
+0x0001800124fc [.rdata] A: .rsrc$02
+0x000180010ac6 [.rdata] W: rTopology
+0x000180010ae0 [.rdata] W: Wave
+0x000180015122 [INIT  ] A: DbgPrint
+0x00018001512e [INIT  ] A: ExFreePoolWithTag
+0x000180015142 [INIT  ] A: IoAllocateIrp
+0x000180015152 [INIT  ] A: IofCallDriver
+0x000180015162 [INIT  ] A: IoFreeIrp
+0x00018001516e [INIT  ] A: ExAllocatePool
+0x000180015180 [INIT  ] A: RtlCompareMemory
+0x000180015194 [INIT  ] A: KeInitializeMutex
+0x0001800151a8 [INIT  ] A: KeReleaseMutex
+0x0001800151ba [INIT  ] A: KeWaitForSingleObject
+0x0001800151d2 [INIT  ] A: KeSetEvent
+0x0001800151e0 [INIT  ] A: ObfDereferenceObject
+0x0001800151f8 [INIT  ] A: ExSetTimerResolution
+0x000180015210 [INIT  ] A: KeInitializeSemaphore
+0x000180015228 [INIT  ] A: KeReleaseSemaphore
+0x00018001523c [INIT  ] A: ntoskrnl.exe
+0x00018001524c [INIT  ] A: KeQueryPerformanceCounter
+0x000180015266 [INIT  ] A: HAL.DLL
+0x000180015270 [INIT  ] A: PcInitializeAdapterDriver
+0x00018001528c [INIT  ] A: PcAddAdapterDevice
+0x0001800152a2 [INIT  ] A: PcRegisterSubdevice
+0x0001800152b8 [INIT  ] A: PcRegisterPhysicalConnection
+0x0001800152d8 [INIT  ] A: PcNewPort
+0x0001800152e4 [INIT  ] A: PcNewMiniport
+0x0001800152f4 [INIT  ] A: PcNewServiceGroup
+0x000180015306 [INIT  ] A: portcls.sys
