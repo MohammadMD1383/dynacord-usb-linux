@@ -258,7 +258,10 @@ mod tests {
         }
         assert_eq!(distribute_8_microframes(44), [6, 5, 6, 5, 6, 5, 6, 5]);
         assert_eq!(distribute_8_microframes(48), [6, 6, 6, 6, 6, 6, 6, 6]);
-        assert_eq!(distribute_8_microframes(96), [12, 12, 12, 12, 12, 12, 12, 12]);
+        assert_eq!(
+            distribute_8_microframes(96),
+            [12, 12, 12, 12, 12, 12, 12, 12]
+        );
     }
 
     #[test]

@@ -37,10 +37,22 @@ impl AlsaLoopbackBridge {
 
         // Capture bridge writes USB-captured audio into an ALSA Playback PCM (e.g. Loopback,1,0)
         // so user apps can capture from the paired Loopback,0,0.
-        let pcm_to_host = open_pcm(capture_dev, Direction::Playback, rate, channels, period_frames)?;
+        let pcm_to_host = open_pcm(
+            capture_dev,
+            Direction::Playback,
+            rate,
+            channels,
+            period_frames,
+        )?;
         // Playback bridge reads host playback audio from an ALSA Capture PCM (e.g. Loopback,1,1)
         // fed by user apps playing into Loopback,0,1.
-        let pcm_from_host = open_pcm(playback_dev, Direction::Capture, rate, channels, period_frames)?;
+        let pcm_from_host = open_pcm(
+            playback_dev,
+            Direction::Capture,
+            rate,
+            channels,
+            period_frames,
+        )?;
 
         let local_stop = Arc::new(AtomicBool::new(false));
         let mut threads = Vec::new();
@@ -53,7 +65,14 @@ impl AlsaLoopbackBridge {
                 thread::Builder::new()
                     .name("dynacord-alsa-cap".to_string())
                     .spawn(move || {
-                        run_capture_writer(pcm_to_host, channels as usize, period_frames as usize, q, s1, s2);
+                        run_capture_writer(
+                            pcm_to_host,
+                            channels as usize,
+                            period_frames as usize,
+                            q,
+                            s1,
+                            s2,
+                        );
                     })?,
             );
         }
@@ -66,7 +85,14 @@ impl AlsaLoopbackBridge {
                 thread::Builder::new()
                     .name("dynacord-alsa-pb".to_string())
                     .spawn(move || {
-                        run_playback_reader(pcm_from_host, channels as usize, period_frames as usize, q, s1, s2);
+                        run_playback_reader(
+                            pcm_from_host,
+                            channels as usize,
+                            period_frames as usize,
+                            q,
+                            s1,
+                            s2,
+                        );
                     })?,
             );
         }
@@ -95,31 +121,26 @@ fn open_pcm(
     period_frames: u32,
 ) -> io::Result<PCM> {
     let pcm = PCM::new(name, dir, false).map_err(|e| {
-        io::Error::new(
-            io::ErrorKind::Other,
-            format!("Failed to open ALSA PCM '{name}' ({dir:?}): {e}"),
-        )
+        io::Error::other(format!("Failed to open ALSA PCM '{name}' ({dir:?}): {e}"))
     })?;
     {
-        let hwp = HwParams::any(&pcm)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+        let hwp = HwParams::any(&pcm).map_err(|e| io::Error::other(e.to_string()))?;
         hwp.set_channels(channels)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            .map_err(|e| io::Error::other(e.to_string()))?;
         hwp.set_rate(rate, ValueOr::Nearest)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            .map_err(|e| io::Error::other(e.to_string()))?;
         hwp.set_format(Format::s32())
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            .map_err(|e| io::Error::other(e.to_string()))?;
         hwp.set_access(Access::RWInterleaved)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            .map_err(|e| io::Error::other(e.to_string()))?;
         hwp.set_period_size_near(period_frames as i64, ValueOr::Nearest)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            .map_err(|e| io::Error::other(e.to_string()))?;
         hwp.set_buffer_size_near((period_frames * 4) as i64)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            .map_err(|e| io::Error::other(e.to_string()))?;
         pcm.hw_params(&hwp)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            .map_err(|e| io::Error::other(e.to_string()))?;
     }
-    pcm.prepare()
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+    pcm.prepare().map_err(|e| io::Error::other(e.to_string()))?;
     Ok(pcm)
 }
 

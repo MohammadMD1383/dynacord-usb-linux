@@ -1,5 +1,9 @@
 # Dynacord USB Audio & MIDI Driver for Linux (`dynacord-usb-linux`)
 
+[![CI](https://github.com/MohammadMD1383/dynacord-usb-linux/actions/workflows/ci.yml/badge.svg)](https://github.com/MohammadMD1383/dynacord-usb-linux/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/MohammadMD1383/dynacord-usb-linux?include_prereleases)](https://github.com/MohammadMD1383/dynacord-usb-linux/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Clean-room reverse engineering and open-source Linux userspace driver (in **Rust**) for the **Dynacord PowerMate 3** and **CMS 3** series integrated USB Digital Audio & MIDI Interface (**USB `VID 0x0562`, `PID 0x03EB`**).
 
 > **Why is a dedicated driver needed?**  
@@ -16,7 +20,7 @@ Clean-room reverse engineering and open-source Linux userspace driver (in **Rust
   - Complete static disassembly and wire-protocol specification: [`docs/dynacord_usb_audio_technical_paper.md`](docs/dynacord_usb_audio_technical_paper.md).
   - Reproducible disassembly tooling & decoded codecs in [`analysis/`](analysis/).
   - Extracted reference Windows driver (`v2.9.95.2`, Nov 2019) in [`vendor/windows-driver-2.9.95.2/`](vendor/windows-driver-2.9.95.2/).
-- [x] **Step 2 — Linux Rust Driver & Diagnostic Suite (Implemented — Ready for Hardware Testing)**
+- [x] **Step 2 — Linux Rust Driver, CI & Releases (Implemented — Ready for Hardware Testing)**
   - **`dynacord-proto`** (`#![no_std]` core crate, zero external deps): bit-transposed I2S Bulk IN decoder, `S24_3LE` Isochronous OUT/IN codec, Ploytec feedback parser + missed-packet repair + 8-microframe scheduler, `M4_M4_C1` dual-port MIDI framer + 256-entry UART pacer, USB descriptor parser & dynamic endpoint resolver, and EP0 control builders.
   - **`dynacord-usb`** (distro-agnostic userspace driver & hardware bring-up CLI):
     - **Direct Linux `usbdevfs` async URB engine** — no kernel module, no DKMS, no `libusb`, cannot panic or break your system if misconfigured or removed.
@@ -24,14 +28,37 @@ Clean-room reverse engineering and open-source Linux userspace driver (in **Rust
     - **ALSA Sequencer Dual-Port MIDI (`libasound2`)** — exposes `DYNACORD USB-MIDI` and `DYNACORD SystemCtrl`.
     - **Optional ALSA Loopback fallback (`--backend alsa`)** for headless or non-PipeWire systems.
     - **Built-in hardware verification tools**: `doctor`, `test-tone` (standalone WAV + dBFS meter), `midi-monitor`, and `reset`.
+  - **Automated CI & Releases**: tested on Ubuntu 22.04 (`x86_64`), Ubuntu 24.04 (`x86_64`), and ARM64 (`aarch64`) with prebuilt `.deb` packages and `.tar.gz` bundles published on [GitHub Releases](https://github.com/MohammadMD1383/dynacord-usb-linux/releases).
 
 ---
 
 ## Requirements & Installation (Distro-Agnostic)
 
-### Dependencies
+### Option 1: Prebuilt `.deb` Package (Debian 12+ / Ubuntu 22.04+ / Mint / Pop!_OS)
 
-Only standard system audio libraries and a Rust toolchain (`cargo` + `gcc`) are required — **no `clang`, no `bindgen`, no `libusb`, no kernel headers**:
+Download `dynacord-usb_<version>_amd64.deb` (or `arm64.deb` on ARM64/Raspberry Pi) from [GitHub Releases](https://github.com/MohammadMD1383/dynacord-usb-linux/releases) and install cleanly with `apt`:
+
+```bash
+sudo apt install ./dynacord-usb_*_amd64.deb
+```
+
+Remove anytime with `sudo apt remove dynacord-usb`.
+
+### Option 2: Prebuilt Tarball (Any Linux Distro — Zero Compiler Needed)
+
+Download `dynacord-usb-<tag>-linux-x86_64.tar.gz` (or `linux-aarch64.tar.gz`, or `*-no-pipewire.tar.gz` for headless/ALSA-only systems) from [GitHub Releases](https://github.com/MohammadMD1383/dynacord-usb-linux/releases):
+
+```bash
+tar -xzf dynacord-usb-*-linux-x86_64.tar.gz
+cd dynacord-usb-*-linux-x86_64
+./packaging/install.sh
+```
+
+Only runtime `libpipewire-0.3` and `libasound2` (pre-installed on almost every Linux desktop) are required.
+
+### Option 3: Build from Source
+
+Only standard system audio libraries and Rust (≥ 1.75) + `gcc` are required — **no `clang`, no `bindgen`, no `libusb`, no kernel headers**:
 
 | Distribution | Install Build Dependencies |
 | :--- | :--- |
@@ -41,8 +68,6 @@ Only standard system audio libraries and a Rust toolchain (`cargo` + `gcc`) are 
 | **openSUSE** | `sudo zypper install gcc pkg-config pipewire-devel alsa-devel` |
 
 *(Minimum recommended Linux: kernel ≥ 4.13, PipeWire ≥ 0.3.40 or ALSA `snd-aloop`, ALSA `snd-seq` for MIDI. For non-PipeWire/headless systems, build with `cargo build --release --no-default-features`.)*
-
-### Safe One-Command Install & Uninstall
 
 ```bash
 git clone https://github.com/MohammadMD1383/dynacord-usb-linux.git

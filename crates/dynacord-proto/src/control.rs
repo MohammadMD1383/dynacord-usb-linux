@@ -97,10 +97,7 @@ pub const fn apply_dma_in_arm(current_selector: u8, in_channels: usize) -> u8 {
 }
 
 /// Build UAC1 Endpoint `SET_CUR` sample-rate request + 3-byte LE payload.
-pub const fn set_endpoint_sample_rate(
-    ep_addr: u8,
-    rate: SampleRate,
-) -> (SetupPacket, [u8; 3]) {
+pub const fn set_endpoint_sample_rate(ep_addr: u8, rate: SampleRate) -> (SetupPacket, [u8; 3]) {
     let setup = SetupPacket {
         bm_request_type: REQ_TYPE_CLASS_OUT_ENDPOINT,
         b_request: REQ_UAC1_SET_CUR,

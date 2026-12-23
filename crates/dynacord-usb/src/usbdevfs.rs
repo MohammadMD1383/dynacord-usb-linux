@@ -500,17 +500,14 @@ impl UsbDevice {
                     if attempt + 1 < attempts {
                         // Issue standard GET_STATUS before retry (fn_800051750 STALL/CRC recovery)
                         let mut status_buf = [0u8; 2];
-                        let _ = self.control_once(
-                            control::get_device_status(),
-                            &mut status_buf,
-                            250,
-                        );
+                        let _ =
+                            self.control_once(control::get_device_status(), &mut status_buf, 250);
                         thread::sleep(Duration::from_millis(10));
                     }
                 }
             }
         }
-        Err(last_err.unwrap_or_else(|| io::Error::new(io::ErrorKind::Other, "EP0 transfer failed")))
+        Err(last_err.unwrap_or_else(|| io::Error::other("EP0 transfer failed")))
     }
 
     /// Read `PTAJRQ_INPUT_SELECT_REQ` (`0x49`).
@@ -678,8 +675,8 @@ impl AsyncUrb {
         let header_size = std::mem::size_of::<UsbdevfsUrb>();
         let iso_size = max_iso_packets * std::mem::size_of::<UsbdevfsIsoPacketDesc>();
         let total_size = header_size + iso_size;
-        let align = std::mem::align_of::<UsbdevfsUrb>()
-            .max(std::mem::align_of::<UsbdevfsIsoPacketDesc>());
+        let align =
+            std::mem::align_of::<UsbdevfsUrb>().max(std::mem::align_of::<UsbdevfsIsoPacketDesc>());
         let layout = Layout::from_size_align(total_size, align).expect("valid URB layout");
 
         let ptr = unsafe { alloc_zeroed(layout) as *mut UsbdevfsUrb };
@@ -742,7 +739,12 @@ impl AsyncUrb {
     }
 
     /// Submit this URB to the Linux kernel via `USBDEVFS_SUBMITURB`.
-    pub fn submit(&mut self, fd: RawFd, transfer_len: usize, num_iso_packets: usize) -> io::Result<()> {
+    pub fn submit(
+        &mut self,
+        fd: RawFd,
+        transfer_len: usize,
+        num_iso_packets: usize,
+    ) -> io::Result<()> {
         debug_assert!(!self.in_flight);
         debug_assert!(transfer_len <= self.buffer.len());
         debug_assert!(num_iso_packets <= self.max_iso_packets);

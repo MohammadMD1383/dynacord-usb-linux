@@ -153,12 +153,30 @@ mod tests {
 
     #[test]
     fn test_urb_sizes_match_spec() {
-        assert_eq!(calc_bulk_in_urb_size(SampleRate::Hz44100, 1, 512), (5, 2560));
-        assert_eq!(calc_bulk_in_urb_size(SampleRate::Hz48000, 1, 512), (6, 3072));
-        assert_eq!(calc_bulk_in_urb_size(SampleRate::Hz88200, 1, 512), (11, 5632));
-        assert_eq!(calc_bulk_in_urb_size(SampleRate::Hz96000, 1, 512), (12, 6144));
-        assert_eq!(calc_bulk_in_urb_size(SampleRate::Hz48000, 3, 512), (18, 9216));
-        assert_eq!(calc_bulk_in_urb_size(SampleRate::Hz96000, 5, 512), (60, 30720));
+        assert_eq!(
+            calc_bulk_in_urb_size(SampleRate::Hz44100, 1, 512),
+            (5, 2560)
+        );
+        assert_eq!(
+            calc_bulk_in_urb_size(SampleRate::Hz48000, 1, 512),
+            (6, 3072)
+        );
+        assert_eq!(
+            calc_bulk_in_urb_size(SampleRate::Hz88200, 1, 512),
+            (11, 5632)
+        );
+        assert_eq!(
+            calc_bulk_in_urb_size(SampleRate::Hz96000, 1, 512),
+            (12, 6144)
+        );
+        assert_eq!(
+            calc_bulk_in_urb_size(SampleRate::Hz48000, 3, 512),
+            (18, 9216)
+        );
+        assert_eq!(
+            calc_bulk_in_urb_size(SampleRate::Hz96000, 5, 512),
+            (60, 30720)
+        );
     }
 
     #[test]
@@ -210,12 +228,27 @@ mod tests {
     #[test]
     fn test_full_512b_block_roundtrip() {
         let frames: [[i32; 4]; 8] = [
-            [0x7FFF_FF00u32 as i32, -256, 0x0000_0100, 0x8000_0000u32 as i32],
+            [
+                0x7FFF_FF00u32 as i32,
+                -256,
+                0x0000_0100,
+                0x8000_0000u32 as i32,
+            ],
             [0x1122_3300, 0x4455_6600, 0x7788_9900, 0xAABB_CC00u32 as i32],
             [0, 0, 0, 0],
             [-0x1234_5600, 0x6543_2100, -0x0001_0000, 0x0001_0000],
-            [0x5555_5500, 0xAAAA_AA00u32 as i32, 0x3333_3300, 0xCCCC_CC00u32 as i32],
-            [0x0F0F_0F00, 0xF0F0_F000u32 as i32, 0x00FF_0000, 0xFF00_FF00u32 as i32],
+            [
+                0x5555_5500,
+                0xAAAA_AA00u32 as i32,
+                0x3333_3300,
+                0xCCCC_CC00u32 as i32,
+            ],
+            [
+                0x0F0F_0F00,
+                0xF0F0_F000u32 as i32,
+                0x00FF_0000,
+                0xFF00_FF00u32 as i32,
+            ],
             [0x0102_0300, 0x0405_0600, 0x0708_0900, 0x0A0B_0C00],
             [-256, -512, -1024, 256],
         ];

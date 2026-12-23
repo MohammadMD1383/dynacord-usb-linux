@@ -29,24 +29,20 @@ pub struct AlsaMidiBridge {
 impl AlsaMidiBridge {
     pub fn start(queues: Arc<StreamQueues>, external_stop: Arc<AtomicBool>) -> io::Result<Self> {
         let seq = seq::Seq::open(None, None, true).map_err(|e| {
-            io::Error::new(
-                io::ErrorKind::Other,
-                format!("Failed to open ALSA Sequencer (/dev/snd/seq): {e}"),
-            )
+            io::Error::other(format!("Failed to open ALSA Sequencer (/dev/snd/seq): {e}"))
         })?;
 
         let client_name = CString::new("Dynacord USB-MIDI").unwrap();
         seq.set_client_name(&client_name)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            .map_err(|e| io::Error::other(e.to_string()))?;
 
         let client_id = seq
             .client_id()
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            .map_err(|e| io::Error::other(e.to_string()))?;
 
         let mut port_ids = [0i32; 2];
         for (idx, name) in MIDI_PORT_NAMES.iter().enumerate() {
-            let mut info = seq::PortInfo::empty()
-                .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            let mut info = seq::PortInfo::empty().map_err(|e| io::Error::other(e.to_string()))?;
             let cname = CString::new(*name).unwrap();
             info.set_name(&cname);
             info.set_capability(
@@ -54,7 +50,7 @@ impl AlsaMidiBridge {
             );
             info.set_type(PortType::MIDI_GENERIC | PortType::HARDWARE);
             seq.create_port(&info)
-                .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+                .map_err(|e| io::Error::other(e.to_string()))?;
             port_ids[idx] = info.get_port();
         }
 

@@ -3,6 +3,7 @@ name = "dynacord-usb"
 description = "Distro-agnostic Linux userspace USB Audio & dual-port MIDI driver and diagnostic tool for Dynacord PowerMate 3 / CMS 3 (VID 0x0562, PID 0x03EB)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true

@@ -74,13 +74,14 @@ impl<T: Copy + Default> SpscRing<T> {
         let free = self.buf.len() - w.wrapping_sub(r);
         let n = src.len().min(free);
         if n < src.len() {
-            self.overruns.fetch_add((src.len() - n) as u64, Ordering::Relaxed);
+            self.overruns
+                .fetch_add((src.len() - n) as u64, Ordering::Relaxed);
         }
-        for i in 0..n {
+        for (i, &item) in src.iter().enumerate().take(n) {
             let slot = (w.wrapping_add(i)) & self.mask;
             // Safety: slot is owned exclusively by producer until write_idx advances.
             unsafe {
-                *self.buf[slot].get() = src[i];
+                *self.buf[slot].get() = item;
             }
         }
         self.write_idx.store(w.wrapping_add(n), Ordering::Release);
@@ -113,12 +114,13 @@ impl<T: Copy + Default> SpscRing<T> {
         let avail = w.wrapping_sub(r);
         let n = dst.len().min(avail);
         if n < dst.len() {
-            self.underruns.fetch_add((dst.len() - n) as u64, Ordering::Relaxed);
+            self.underruns
+                .fetch_add((dst.len() - n) as u64, Ordering::Relaxed);
         }
-        for i in 0..n {
+        for (i, out) in dst.iter_mut().enumerate().take(n) {
             let slot = (r.wrapping_add(i)) & self.mask;
             // Safety: slot is owned exclusively by consumer until read_idx advances.
-            dst[i] = unsafe { *self.buf[slot].get() };
+            *out = unsafe { *self.buf[slot].get() };
         }
         self.read_idx.store(r.wrapping_add(n), Ordering::Release);
         n

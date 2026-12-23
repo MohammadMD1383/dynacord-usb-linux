@@ -21,12 +21,7 @@ pub const VID_DYNACORD: u16 = 0x0562;
 pub const PID_DYNACORD: u16 = 0x03EB;
 
 /// Capture (Console -> PC) channel labels from `dyncrd_x64.dll` (`fn_180007240`).
-pub const CAPTURE_CHANNEL_NAMES: [&str; 4] = [
-    "MAS-L / MON 1",
-    "MAS-R / MON 2",
-    "AUX 1",
-    "AUX 2",
-];
+pub const CAPTURE_CHANNEL_NAMES: [&str; 4] = ["MAS-L / MON 1", "MAS-R / MON 2", "AUX 1", "AUX 2"];
 
 /// Playback (PC -> Console) channel labels from `dyncrd_x64.dll` (`fn_180007240`).
 pub const PLAYBACK_CHANNEL_NAMES: [&str; 4] = ["USB 1", "USB 2", "USB 3", "USB 4"];
@@ -133,7 +128,7 @@ impl SampleRate {
 
 /// Official Control Panel "System Performance" latency presets from `CPLDynacordUSB.exe`
 /// (`fn_1401c3a30`, `0x140235378`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LatencyPreset {
     /// 1 ms URB heartbeat, 3 in-flight OUT URBs.
     Highspeed,
@@ -142,17 +137,12 @@ pub enum LatencyPreset {
     /// 2 ms URB heartbeat, 3 in-flight OUT URBs.
     Fast,
     /// 3 ms URB heartbeat, 3 in-flight OUT URBs (Windows driver default).
+    #[default]
     Normal,
     /// 4 ms URB heartbeat, 4 in-flight OUT URBs.
     RelaxedNormal,
     /// 5 ms URB heartbeat, 4 in-flight OUT URBs.
     Relaxed,
-}
-
-impl Default for LatencyPreset {
-    fn default() -> Self {
-        LatencyPreset::Normal
-    }
 }
 
 impl LatencyPreset {

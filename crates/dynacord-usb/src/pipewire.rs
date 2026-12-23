@@ -68,9 +68,7 @@ extern "C" fn on_pw_capture(
 
     // Fast path for 4-channel USB 2.0 (zero extra scratch allocation!)
     if ch == 4 {
-        let dst_frames = unsafe {
-            std::slice::from_raw_parts_mut(dst as *mut [i32; 4], frames)
-        };
+        let dst_frames = unsafe { std::slice::from_raw_parts_mut(dst as *mut [i32; 4], frames) };
         let popped = state.queues.capture_audio.pop_slice(dst_frames);
         for f in &mut dst_frames[popped..frames] {
             *f = [0, 0, 0, 0];
@@ -111,9 +109,7 @@ extern "C" fn on_pw_playback(
     let ch = channels as usize;
 
     if ch == 4 {
-        let src_frames = unsafe {
-            std::slice::from_raw_parts(src as *const [i32; 4], frames)
-        };
+        let src_frames = unsafe { std::slice::from_raw_parts(src as *const [i32; 4], frames) };
         state.queues.playback_audio.push_slice(src_frames);
         return;
     }
@@ -143,7 +139,8 @@ impl PipeWireBridge {
         queues: Arc<StreamQueues>,
     ) -> io::Result<Self> {
         let channels = speed.channels() as u32;
-        let max_ring_frames = ((sample_rate.as_u32() as usize) / 25).max(quantum_frames as usize * 8);
+        let max_ring_frames =
+            ((sample_rate.as_u32() as usize) / 25).max(quantum_frames as usize * 8);
         let mut state = Box::new(CallbackState {
             queues,
             max_ring_frames,
@@ -168,7 +165,7 @@ impl PipeWireBridge {
             let msg = unsafe { std::ffi::CStr::from_ptr(err_buf.as_ptr()) }
                 .to_string_lossy()
                 .into_owned();
-            return Err(io::Error::new(io::ErrorKind::Other, msg));
+            return Err(io::Error::other(msg));
         }
 
         Ok(Self { ctx, _state: state })

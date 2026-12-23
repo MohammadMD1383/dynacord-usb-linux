@@ -135,6 +135,7 @@ fn make_stop_watcher() -> Arc<AtomicBool> {
     flag
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_daemon(
     rate: SampleRate,
     preset: LatencyPreset,
@@ -234,7 +235,8 @@ fn run_daemon(
                 }
             }
             AudioBackendKind::PipeWire => {
-                let pw = PipeWireBridge::start(speed, effective_rate, quantum, Arc::clone(&queues))?;
+                let pw =
+                    PipeWireBridge::start(speed, effective_rate, quantum, Arc::clone(&queues))?;
                 eprintln!(
                     "[dynacord-usb] PipeWire Audio active: {}ch @ {} Hz (quantum={} fr)",
                     speed.channels(),
@@ -301,7 +303,8 @@ fn run_daemon(
             preset.out_urb_count()
         );
 
-        let res = run_usb_streaming_session(&mut dev, cfg, Arc::clone(&queues), Arc::clone(&stop_flag));
+        let res =
+            run_usb_streaming_session(&mut dev, cfg, Arc::clone(&queues), Arc::clone(&stop_flag));
 
         // Drop PipeWire / ALSA / MIDI bridges cleanly before waiting for replug
         drop(_midi_bridge);

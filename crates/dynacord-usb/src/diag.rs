@@ -38,7 +38,11 @@ fn format_hex_dump(bytes: &[u8]) -> String {
 /// Run `dynacord-usb doctor [--save <file>]`: comprehensive hardware & system health check.
 pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
     let mut out = String::new();
-    let _ = writeln!(out, "=== dynacord-usb doctor (v{}) ===", env!("CARGO_PKG_VERSION"));
+    let _ = writeln!(
+        out,
+        "=== dynacord-usb doctor (v{}) ===",
+        env!("CARGO_PKG_VERSION")
+    );
 
     // Environment checks
     let seq_exists = Path::new("/dev/snd/seq").exists();
@@ -50,12 +54,20 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
     let _ = writeln!(
         out,
         "  PipeWire socket ($XDG_RUNTIME_DIR/pipewire-0): {}",
-        if pw_runtime { "FOUND" } else { "not found (or running under sudo)" }
+        if pw_runtime {
+            "FOUND"
+        } else {
+            "not found (or running under sudo)"
+        }
     );
     let _ = writeln!(
         out,
         "  ALSA Sequencer (/dev/snd/seq):                 {}",
-        if seq_exists { "FOUND" } else { "NOT FOUND (load snd-seq)" }
+        if seq_exists {
+            "FOUND"
+        } else {
+            "NOT FOUND (load snd-seq)"
+        }
     );
     #[cfg(feature = "pipewire")]
     let _ = writeln!(out, "  PipeWire backend compiled in:                  YES");
@@ -64,10 +76,19 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
 
     let devices = find_dynacord_devices()?;
     if devices.is_empty() {
-        let _ = writeln!(out, "\nNo Dynacord USB device (VID 0x0562, PID 0x03EB) detected.");
+        let _ = writeln!(
+            out,
+            "\nNo Dynacord USB device (VID 0x0562, PID 0x03EB) detected."
+        );
         let _ = writeln!(out, "Checks:");
-        let _ = writeln!(out, "  1. Verify the PowerMate 3 / CMS 3 is powered on and connected via USB.");
-        let _ = writeln!(out, "  2. Run `lsusb | grep -i 0562` to confirm kernel USB enumeration.");
+        let _ = writeln!(
+            out,
+            "  1. Verify the PowerMate 3 / CMS 3 is powered on and connected via USB."
+        );
+        let _ = writeln!(
+            out,
+            "  2. Run `lsusb | grep -i 0562` to confirm kernel USB enumeration."
+        );
         print!("{out}");
         if let Some(p) = save_path {
             std::fs::write(p, &out)?;
@@ -81,8 +102,16 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
         let _ = writeln!(out, "\n--- Device #{idx} ---");
         let _ = writeln!(out, "  sysfs path:    {}", info.sysfs_path.display());
         let _ = writeln!(out, "  device node:   {}", info.dev_node.display());
-        let _ = writeln!(out, "  bus/dev:       {:03}/{:03}", info.bus_num, info.dev_num);
-        let _ = writeln!(out, "  USB speed:     {} Mbps ({:?})", info.speed_mbps, info.speed);
+        let _ = writeln!(
+            out,
+            "  bus/dev:       {:03}/{:03}",
+            info.bus_num, info.dev_num
+        );
+        let _ = writeln!(
+            out,
+            "  USB speed:     {} Mbps ({:?})",
+            info.speed_mbps, info.speed
+        );
         let _ = writeln!(out, "  manufacturer:  {:?}", info.manufacturer);
         let _ = writeln!(out, "  product:       {:?}", info.product);
         let _ = writeln!(out, "  serial:        {:?}", info.serial);
@@ -213,7 +242,10 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
                         let _ = writeln!(out, "    [FAIL] configure_and_claim_all: {e}");
                     }
                     Ok(()) => {
-                        let _ = writeln!(out, "    [OK]   Interfaces claimed & alt settings activated");
+                        let _ = writeln!(
+                            out,
+                            "    [OK]   Interfaces claimed & alt settings activated"
+                        );
 
                         match dev.get_firmware_version() {
                             Ok((raw, Some(fw))) => {
@@ -224,10 +256,17 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
                                 );
                             }
                             Ok((raw, None)) => {
-                                let _ = writeln!(out, "    [WARN] GET 0x56 short response: {:02x?}", raw);
+                                let _ = writeln!(
+                                    out,
+                                    "    [WARN] GET 0x56 short response: {:02x?}",
+                                    raw
+                                );
                             }
                             Err(e) => {
-                                let _ = writeln!(out, "    [WARN] GET 0x56 Firmware Version failed: {e}");
+                                let _ = writeln!(
+                                    out,
+                                    "    [WARN] GET 0x56 Firmware Version failed: {e}"
+                                );
                             }
                         }
 
@@ -256,7 +295,8 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
                                 );
                             }
                             Err(e) => {
-                                let _ = writeln!(out, "    [FAIL] SET 0x49 Internal Clock failed: {e}");
+                                let _ =
+                                    writeln!(out, "    [FAIL] SET 0x49 Internal Clock failed: {e}");
                             }
                         }
 
@@ -270,14 +310,20 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
                                     );
                                 }
                                 Err(e) => {
-                                    let _ = writeln!(out, "    [FAIL] SET 0x49 Arm Bulk DMA IN failed: {e}");
+                                    let _ = writeln!(
+                                        out,
+                                        "    [FAIL] SET 0x49 Arm Bulk DMA IN failed: {e}"
+                                    );
                                 }
                             }
                         }
 
                         match dev.set_sample_rate(SampleRate::Hz48000) {
                             Ok(()) => {
-                                let _ = writeln!(out, "    [OK]   UAC1 SET_CUR 48000 Hz (IN & OUT endpoints)");
+                                let _ = writeln!(
+                                    out,
+                                    "    [OK]   UAC1 SET_CUR 48000 Hz (IN & OUT endpoints)"
+                                );
                                 match dev.get_endpoint_sample_rate(eps.audio_out.address) {
                                     Ok(hz) => {
                                         let _ = writeln!(
@@ -295,12 +341,16 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
                                 }
                             }
                             Err(e) => {
-                                let _ = writeln!(out, "    [FAIL] UAC1 SET_CUR 48000 Hz failed: {e}");
+                                let _ =
+                                    writeln!(out, "    [FAIL] UAC1 SET_CUR 48000 Hz failed: {e}");
                             }
                         }
 
                         dev.set_idle_alt_settings();
-                        let _ = writeln!(out, "    [OK]   Returned interfaces cleanly to Alt Setting 0");
+                        let _ = writeln!(
+                            out,
+                            "    [OK]   Returned interfaces cleanly to Alt Setting 0"
+                        );
                     }
                 }
             }
@@ -359,8 +409,8 @@ pub fn run_test_tone(
             c, PLAYBACK_CHANNEL_NAMES[c], freqs[c], gain_db
         );
     }
-    for c in 0..channels {
-        println!("  IN  Ch {} ({}): metering & recording", c, CAPTURE_CHANNEL_NAMES[c]);
+    for (c, name) in CAPTURE_CHANNEL_NAMES.iter().enumerate().take(channels) {
+        println!("  IN  Ch {} ({}): metering & recording", c, name);
     }
 
     let amp = 10.0f32.powf(gain_db / 20.0).min(0.99);
@@ -399,7 +449,8 @@ pub fn run_test_tone(
         enable_midi: false,
         realtime_priority: Some(70),
     };
-    let usb_thread = thread::spawn(move || run_usb_streaming_session(&mut dev, cfg, q_usb, stop_usb));
+    let usb_thread =
+        thread::spawn(move || run_usb_streaming_session(&mut dev, cfg, q_usb, stop_usb));
 
     let mut recorded: Vec<[i32; 4]> = if wav_path.is_some() {
         Vec::with_capacity(sample_rate.as_u32() as usize * seconds as usize + 4096)
@@ -473,7 +524,7 @@ pub fn run_test_tone(
     local_stop.store(true, Ordering::Relaxed);
     let summary = usb_thread
         .join()
-        .map_err(|_| io::Error::new(io::ErrorKind::Other, "USB thread panicked"))??;
+        .map_err(|_| io::Error::other("USB thread panicked"))??;
 
     println!("\nTest complete:");
     println!(
@@ -541,8 +592,8 @@ pub fn write_wav_24bit(
     w.write_all(&data_bytes.to_le_bytes())?;
 
     for f in frames {
-        for c in 0..ch {
-            let s = f[c] as u32;
+        for &sample in f.iter().take(ch) {
+            let s = sample as u32;
             w.write_all(&[
                 ((s >> 8) & 0xFF) as u8,
                 ((s >> 16) & 0xFF) as u8,
@@ -585,7 +636,8 @@ pub fn run_midi_monitor(
         enable_midi: true,
         realtime_priority: None,
     };
-    let usb_thread = thread::spawn(move || run_usb_streaming_session(&mut dev, cfg, q_usb, stop_usb));
+    let usb_thread =
+        thread::spawn(move || run_usb_streaming_session(&mut dev, cfg, q_usb, stop_usb));
 
     let start = Instant::now();
     let end = start + Duration::from_secs(seconds);
@@ -635,7 +687,7 @@ pub fn run_midi_monitor(
     local_stop.store(true, Ordering::Relaxed);
     let summary = usb_thread
         .join()
-        .map_err(|_| io::Error::new(io::ErrorKind::Other, "USB thread panicked"))??;
+        .map_err(|_| io::Error::other("USB thread panicked"))??;
 
     println!(
         "\nMIDI monitor finished: RX Port1={} B, RX Port2={} B, TX packets={}",
@@ -655,7 +707,12 @@ mod tests {
     #[test]
     fn test_wav_24bit_header_and_payload() {
         let frames = [
-            [0x7FFF_FF00u32 as i32, 0x8000_0000u32 as i32, 0x1234_5600, -256],
+            [
+                0x7FFF_FF00u32 as i32,
+                0x8000_0000u32 as i32,
+                0x1234_5600,
+                -256,
+            ],
             [0, 0x0001_0000, -0x0001_0000, 0x7FFF_FF00u32 as i32],
         ];
         let tmp = std::env::temp_dir().join("dynacord_test_wav_check.wav");
@@ -771,4 +828,3 @@ mod tests {
         assert_eq!(rx_p2, ctrl_p2);
     }
 }
-

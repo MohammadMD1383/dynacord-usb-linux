@@ -1,0 +1,168 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-assets:
+    name: Build Release (${{ matrix.tar_suffix }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Build x86_64 on Ubuntu 22.04 (glibc 2.35 / PipeWire 0.3.48) so the prebuilt
+          # binary runs out-of-the-box on Debian 12+, Ubuntu 22.04+, Fedora, Arch, openSUSE.
+          - os: ubuntu-22.04
+            tar_suffix: linux-x86_64
+            deb_arch: amd64
+          - os: ubuntu-24.04-arm
+            tar_suffix: linux-aarch64
+            deb_arch: arm64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release tag & version
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Linux audio development headers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            build-essential \
+            pkg-config \
+            libpipewire-0.3-dev \
+            libasound2-dev
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run full test suite before packaging
+        run: cargo test --workspace
+
+      - name: Build release binaries (PipeWire & headless ALSA-only)
+        run: |
+          cargo build --release -p dynacord-usb
+          cargo build --release -p dynacord-usb --no-default-features --target-dir target-headless
+
+      - name: Package tarballs and .deb
+        run: |
+          ./packaging/build-tarball.sh "${{ steps.meta.outputs.tag }}" "${{ matrix.tar_suffix }}" target/release/dynacord-usb dist/
+          ./packaging/build-tarball.sh "${{ steps.meta.outputs.tag }}" "${{ matrix.tar_suffix }}-no-pipewire" target-headless/release/dynacord-usb dist/
+          ./packaging/build-deb.sh "${{ steps.meta.outputs.version }}" "${{ matrix.deb_arch }}" target/release/dynacord-usb dist/
+          ls -lh dist/
+
+      - name: Upload built assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets-${{ matrix.tar_suffix }}
+          path: dist/*
+
+  publish:
+    name: Publish GitHub Release
+    needs: build-assets
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd release-dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          VER="${{ steps.meta.outputs.version }}"
+          cat > release-notes.md <<EOF
+          ## Dynacord PowerMate 3 / CMS 3 Linux Driver (\`${TAG}\`)
+
+          Clean-room Rust userspace USB Audio (4×4 USB 2.0 HS / 2×2 USB 1.1 FS) & dual-port MIDI driver for Linux (\`VID 0x0562\`, \`PID 0x03EB\`).
+
+          ### Quick Install (No Compiler Required)
+
+          **Debian / Ubuntu / Mint / Pop!_OS (\`.deb\`):**
+          \`\`\`bash
+          sudo apt install ./dynacord-usb_${VER}_amd64.deb
+          # (or arm64.deb on ARM64 / Raspberry Pi)
+          \`\`\`
+
+          **Any Linux Distribution (Fedora, Arch, openSUSE, etc. — Prebuilt Tarball):**
+          \`\`\`bash
+          tar -xzf dynacord-usb-${TAG}-linux-x86_64.tar.gz
+          cd dynacord-usb-${TAG}-linux-x86_64
+          ./packaging/install.sh
+          \`\`\`
+
+          *(For headless / non-PipeWire systems, use the \`*-no-pipewire.tar.gz\` archive.)*
+
+          ### Verify After Plugging In Your Dynacord Console
+          \`\`\`bash
+          dynacord-usb doctor --save dynacord-doctor.log
+          dynacord-usb test-tone --rate 48000 --seconds 8 --wav dynacord-capture.wav
+          dynacord-usb midi-monitor --seconds 15 --send-test-note
+          systemctl --user enable --now dynacord-usb.service
+          \`\`\`
+
+          ### Checksums
+          Verify downloads with \`sha256sum -c SHA256SUMS.txt\`.
+          EOF
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-dist/* --clobber
+            gh release edit "${TAG}" --notes-file release-notes.md
+          else
+            gh release create "${TAG}" release-dist/* \
+              --title "dynacord-usb ${TAG}" \
+              --notes-file release-notes.md
+          fi

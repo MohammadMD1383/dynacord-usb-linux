@@ -187,20 +187,20 @@ impl ParsedDescriptors {
                     cur_iface_class = d[5];
                     cur_iface_subclass = d[6];
                 }
-                DESC_TYPE_ENDPOINT if in_first_config && len >= 7 => {
-                    if endpoint_count < MAX_PARSED_ENDPOINTS {
-                        endpoints[endpoint_count] = Some(EndpointInfo {
-                            interface_number: cur_iface_num,
-                            alt_setting: cur_alt_setting,
-                            interface_class: cur_iface_class,
-                            interface_subclass: cur_iface_subclass,
-                            address: d[2],
-                            attributes: d[3],
-                            max_packet_size: u16::from_le_bytes([d[4], d[5]]),
-                            interval: d[6],
-                        });
-                        endpoint_count += 1;
-                    }
+                DESC_TYPE_ENDPOINT
+                    if in_first_config && len >= 7 && endpoint_count < MAX_PARSED_ENDPOINTS =>
+                {
+                    endpoints[endpoint_count] = Some(EndpointInfo {
+                        interface_number: cur_iface_num,
+                        alt_setting: cur_alt_setting,
+                        interface_class: cur_iface_class,
+                        interface_subclass: cur_iface_subclass,
+                        address: d[2],
+                        attributes: d[3],
+                        max_packet_size: u16::from_le_bytes([d[4], d[5]]),
+                        interval: d[6],
+                    });
+                    endpoint_count += 1;
                 }
                 _ => {}
             }
@@ -267,9 +267,21 @@ impl ParsedDescriptors {
         // Feedback IN: Isochronous IN on the Audio IN interface/alt setting (wMaxPacketSize >= 4;
         // note Windows checks >= 16 in fn_800062490, we prefer >= 16 then fallback to >= 4).
         let feedback_in = self
-            .find_ep(Some(in_if), Some(in_alt), TransferType::Isochronous, true, 16)
+            .find_ep(
+                Some(in_if),
+                Some(in_alt),
+                TransferType::Isochronous,
+                true,
+                16,
+            )
             .or_else(|| {
-                self.find_ep(Some(in_if), Some(in_alt), TransferType::Isochronous, true, 4)
+                self.find_ep(
+                    Some(in_if),
+                    Some(in_alt),
+                    TransferType::Isochronous,
+                    true,
+                    4,
+                )
             })
             .or_else(|| self.find_ep(None, None, TransferType::Isochronous, true, 4));
 
@@ -277,12 +289,24 @@ impl ParsedDescriptors {
         let midi_out = self
             .find_ep(Some(out_if), Some(out_alt), TransferType::Bulk, false, 1)
             .or_else(|| {
-                self.find_ep(Some(out_if), Some(out_alt), TransferType::Interrupt, false, 1)
+                self.find_ep(
+                    Some(out_if),
+                    Some(out_alt),
+                    TransferType::Interrupt,
+                    false,
+                    1,
+                )
             });
 
         // MIDI IN on m_pcOutInterface: Interrupt IN, fallback Bulk IN (fn_80001a690)
         let midi_in = self
-            .find_ep(Some(out_if), Some(out_alt), TransferType::Interrupt, true, 1)
+            .find_ep(
+                Some(out_if),
+                Some(out_alt),
+                TransferType::Interrupt,
+                true,
+                1,
+            )
             .or_else(|| self.find_ep(Some(out_if), Some(out_alt), TransferType::Bulk, true, 1));
 
         Ok(ResolvedEndpoints {
@@ -321,11 +345,23 @@ impl ParsedDescriptors {
         let midi_out = self
             .find_ep(Some(out_if), Some(out_alt), TransferType::Bulk, false, 1)
             .or_else(|| {
-                self.find_ep(Some(out_if), Some(out_alt), TransferType::Interrupt, false, 1)
+                self.find_ep(
+                    Some(out_if),
+                    Some(out_alt),
+                    TransferType::Interrupt,
+                    false,
+                    1,
+                )
             });
 
         let midi_in = self
-            .find_ep(Some(out_if), Some(out_alt), TransferType::Interrupt, true, 1)
+            .find_ep(
+                Some(out_if),
+                Some(out_alt),
+                TransferType::Interrupt,
+                true,
+                1,
+            )
             .or_else(|| self.find_ep(Some(out_if), Some(out_alt), TransferType::Bulk, true, 1));
 
         Ok(ResolvedEndpoints {
@@ -352,8 +388,8 @@ impl ParsedDescriptors {
         min_max_pkt: u16,
     ) -> Option<EndpointInfo> {
         self.iter_endpoints().find(|ep| {
-            iface.map_or(true, |i| ep.interface_number == i)
-                && alt.map_or(true, |a| ep.alt_setting == a)
+            (iface.is_none() || iface == Some(ep.interface_number))
+                && (alt.is_none() || alt == Some(ep.alt_setting))
                 && ep.transfer_type() == ttype
                 && ep.is_in() == dir_in
                 && ep.max_packet_bytes() >= min_max_pkt

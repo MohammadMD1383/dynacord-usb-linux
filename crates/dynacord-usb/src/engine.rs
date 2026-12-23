@@ -20,9 +20,7 @@ use dynacord_proto::dma_i2s::{
 use dynacord_proto::feedback::{
     FeedbackStats, FeedbackTracker, FEEDBACK_PACKETS_PER_URB, FEEDBACK_URB_COUNT,
 };
-use dynacord_proto::midi::{
-    decode_m4_m4_c1, MidiOutPacer, MIDI_IN_URB_COUNT, MIDI_PACKET_SIZE,
-};
+use dynacord_proto::midi::{decode_m4_m4_c1, MidiOutPacer, MIDI_IN_URB_COUNT, MIDI_PACKET_SIZE};
 use dynacord_proto::pcm24::{
     decode_s24_3le_2ch_to_4ch, encode_s24_3le_2ch_from_4ch, encode_s24_3le_4ch,
 };
@@ -310,7 +308,11 @@ pub fn run_usb_streaming_session(
                     desc.actual_length = 0;
                     desc.status = 0;
                 }
-                urb.submit(fd, usb1_in_pkt_bytes * usb1_in_pkts_per_urb, usb1_in_pkts_per_urb)
+                urb.submit(
+                    fd,
+                    usb1_in_pkt_bytes * usb1_in_pkts_per_urb,
+                    usb1_in_pkts_per_urb,
+                )
             }
         }
     };
@@ -665,8 +667,8 @@ pub fn run_usb_streaming_session(
                         urb.in_flight = false;
                         let st = urb.urb_ref().status;
                         if st == 0 {
-                            let actual = (urb.urb_ref().actual_length.max(0) as usize)
-                                .min(urb.buffer.len());
+                            let actual =
+                                (urb.urb_ref().actual_length.max(0) as usize).min(urb.buffer.len());
                             for chunk in urb.buffer[..actual].chunks_exact(MIDI_PACKET_SIZE) {
                                 let arr: &[u8; MIDI_PACKET_SIZE] = chunk.try_into().unwrap();
                                 let dec = decode_m4_m4_c1(arr);

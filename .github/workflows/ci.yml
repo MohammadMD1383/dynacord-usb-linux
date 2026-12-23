@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-test:
+    name: Test & Package (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Ubuntu 22.04 x86_64 (PipeWire 0.3 / glibc 2.35)
+            os: ubuntu-22.04
+            deb_arch: amd64
+            tar_suffix: linux-x86_64
+          - label: Ubuntu 24.04 x86_64 (PipeWire 1.0 / glibc 2.39)
+            os: ubuntu-24.04
+            deb_arch: amd64
+            tar_suffix: linux-x86_64
+          - label: Ubuntu 24.04 ARM64 (aarch64)
+            os: ubuntu-24.04-arm
+            deb_arch: arm64
+            tar_suffix: linux-aarch64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux audio development headers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            build-essential \
+            pkg-config \
+            libpipewire-0.3-dev \
+            libasound2-dev \
+            shellcheck
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting (rustfmt)
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy (default PipeWire features)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run clippy (headless / --no-default-features)
+        run: |
+          cargo clippy -p dynacord-proto --no-default-features -- -D warnings
+          cargo clippy -p dynacord-usb --no-default-features --all-targets -- -D warnings
+
+      - name: Run workspace unit & pipeline tests
+        run: cargo test --workspace -- --nocapture
+
+      - name: Build release binaries (PipeWire & headless)
+        run: |
+          cargo build --release --workspace
+          cargo build --release -p dynacord-usb --no-default-features --target-dir target-headless
+
+      - name: Smoke-test CLI binary & check dynamic libraries
+        run: |
+          ./target/release/dynacord-usb --help
+          ./target/release/dynacord-usb doctor
+          ldd ./target/release/dynacord-usb
+          ldd ./target-headless/release/dynacord-usb
+
+      - name: Validate packaging scripts & build test packages
+        run: |
+          bash -n packaging/install.sh packaging/uninstall.sh packaging/build-deb.sh packaging/build-tarball.sh
+          shellcheck packaging/install.sh packaging/uninstall.sh packaging/build-deb.sh packaging/build-tarball.sh
+          ./packaging/build-tarball.sh ci-test "${{ matrix.tar_suffix }}" target/release/dynacord-usb dist/
+          ./packaging/build-deb.sh 0.1.0 "${{ matrix.deb_arch }}" target/release/dynacord-usb dist/
+          tar -tzf "dist/dynacord-usb-ci-test-${{ matrix.tar_suffix }}.tar.gz"
+          dpkg-deb --info "dist/dynacord-usb_0.1.0_${{ matrix.deb_arch }}.deb"
+          dpkg-deb --contents "dist/dynacord-usb_0.1.0_${{ matrix.deb_arch }}.deb"
