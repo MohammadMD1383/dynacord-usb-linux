@@ -115,7 +115,7 @@ jobs:
       - name: Generate SHA256SUMS.txt
         run: |
           cd release-dist
-          sha256sum * > SHA256SUMS.txt
+          LC_ALL=C sha256sum -- *.deb *.tar.gz > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create or update GitHub Release
