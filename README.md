@@ -1,6 +1,6 @@
 # Dynacord USB Audio & MIDI Driver for Linux (`dynacord-usb-linux`)
 
-Clean-room reverse engineering and open-source Linux driver (in **Rust**) for the **Dynacord PowerMate 3** and **CMS 3** series integrated USB Digital Audio & MIDI Interface (**USB `VID 0x0562`, `PID 0x03EB`**).
+Clean-room reverse engineering and open-source Linux userspace driver (in **Rust**) for the **Dynacord PowerMate 3** and **CMS 3** series integrated USB Digital Audio & MIDI Interface (**USB `VID 0x0562`, `PID 0x03EB`**).
 
 > **Why is a dedicated driver needed?**  
 > Although the Dynacord PowerMate 3 / CMS 3 interface uses UAC1 sample-rate requests, it is built on a proprietary Ploytec GmbH (`usb-audio.de`) USB 2.0 protocol that Linux's generic `snd-usb-audio` cannot drive in 4×4 High-Speed mode:
@@ -13,18 +13,110 @@ Clean-room reverse engineering and open-source Linux driver (in **Rust**) for th
 ## Project Status
 
 - [x] **Step 1 — Reverse Engineering & Protocol Specification (Complete)**
-  - Full static disassembly and protocol analysis of the official Windows x64 driver stack (`2.9.95.2`, Nov 2019).
-  - Publication-grade wire-protocol specification: [`docs/dynacord_usb_audio_technical_paper.md`](docs/dynacord_usb_audio_technical_paper.md).
-  - Reproducible disassembly scripts, decoded codec listings, and string dumps in [`analysis/`](analysis/).
-  - Unpacked official Windows driver binaries and INF descriptors preserved directly in [`vendor/windows-driver-2.9.95.2/`](vendor/windows-driver-2.9.95.2/) so any contributor can immediately inspect them without re-extracting archives.
-- [ ] **Step 2 — Linux Rust Driver Implementation (Next)**
-  - `dynacord-proto` (`#![no_std]` core crate): bit-transposed I2S Bulk IN decoder, `S24_3LE` Isochronous encoder/decoder, Ploytec feedback tracker & 8-microframe scheduler, `M4_M4_C1` dual-port MIDI framer + 256-entry UART pacer, and EP0 control request builders with golden-vector unit tests.
-  - `dynacord-usb` (distro-agnostic userspace Linux driver & diagnostic CLI):
-    - **Direct Linux `usbdevfs` async URB engine** (Isochronous OUT/IN, Bulk IN/OUT, Interrupt IN/OUT, Control EP0 — zero `libusb` dependency, no kernel module compilation or DKMS, cannot crash or break the host OS).
-    - **PipeWire native audio backend** (`libpipewire-0.3`): 4 capture channels (`MAS-L / MON 1`, `MAS-R / MON 2`, `AUX 1`, `AUX 2`) + 4 playback channels (`USB 1..4`) visible automatically to PipeWire, PulseAudio, JACK (`pipewire-jack`), and ALSA apps.
-    - **ALSA Sequencer MIDI backend** (`libasound2`): exposes both `DYNACORD USB-MIDI` and `DYNACORD SystemCtrl` ports.
-    - **Safe, trivial install/uninstall**: single binary + `udev` rule + `systemd --user` service.
-    - **Built-in hardware bring-up CLI**: `dynacord-usb doctor` (full descriptor dump + EP0 health check), `dynacord-usb test-tone` (standalone 4×4 sine/WAV loopback verifier), and `dynacord-usb midi-monitor`.
+  - Complete static disassembly and wire-protocol specification: [`docs/dynacord_usb_audio_technical_paper.md`](docs/dynacord_usb_audio_technical_paper.md).
+  - Reproducible disassembly tooling & decoded codecs in [`analysis/`](analysis/).
+  - Extracted reference Windows driver (`v2.9.95.2`, Nov 2019) in [`vendor/windows-driver-2.9.95.2/`](vendor/windows-driver-2.9.95.2/).
+- [x] **Step 2 — Linux Rust Driver & Diagnostic Suite (Implemented — Ready for Hardware Testing)**
+  - **`dynacord-proto`** (`#![no_std]` core crate, zero external deps): bit-transposed I2S Bulk IN decoder, `S24_3LE` Isochronous OUT/IN codec, Ploytec feedback parser + missed-packet repair + 8-microframe scheduler, `M4_M4_C1` dual-port MIDI framer + 256-entry UART pacer, USB descriptor parser & dynamic endpoint resolver, and EP0 control builders.
+  - **`dynacord-usb`** (distro-agnostic userspace driver & hardware bring-up CLI):
+    - **Direct Linux `usbdevfs` async URB engine** — no kernel module, no DKMS, no `libusb`, cannot panic or break your system if misconfigured or removed.
+    - **Native PipeWire Audio (`libpipewire-0.3`)** — exposes 4-ch Capture (`MAS-L / MON 1`, `MAS-R / MON 2`, `AUX 1`, `AUX 2`) and 4-ch Playback (`USB 1..4`) on USB 2.0 (or 2×2 on USB 1.1), automatically visible to PipeWire, PulseAudio, JACK (`pipewire-jack`), and ALSA apps.
+    - **ALSA Sequencer Dual-Port MIDI (`libasound2`)** — exposes `DYNACORD USB-MIDI` and `DYNACORD SystemCtrl`.
+    - **Optional ALSA Loopback fallback (`--backend alsa`)** for headless or non-PipeWire systems.
+    - **Built-in hardware verification tools**: `doctor`, `test-tone` (standalone WAV + dBFS meter), `midi-monitor`, and `reset`.
+
+---
+
+## Requirements & Installation (Distro-Agnostic)
+
+### Dependencies
+
+Only standard system audio libraries and a Rust toolchain (`cargo` + `gcc`) are required — **no `clang`, no `bindgen`, no `libusb`, no kernel headers**:
+
+| Distribution | Install Build Dependencies |
+| :--- | :--- |
+| **Debian / Ubuntu / Mint / Pop!_OS** | `sudo apt install build-essential pkg-config libpipewire-0.3-dev libasound2-dev` |
+| **Fedora / RHEL / Rocky** | `sudo dnf install gcc pkgconf-pkg-config pipewire-devel alsa-lib-devel` |
+| **Arch / Manjaro / EndeavourOS** | `sudo pacman -S base-devel pkgconf pipewire alsa-lib` |
+| **openSUSE** | `sudo zypper install gcc pkg-config pipewire-devel alsa-devel` |
+
+*(Minimum recommended Linux: kernel ≥ 4.13, PipeWire ≥ 0.3.40 or ALSA `snd-aloop`, ALSA `snd-seq` for MIDI. For non-PipeWire/headless systems, build with `cargo build --release --no-default-features`.)*
+
+### Safe One-Command Install & Uninstall
+
+```bash
+git clone https://github.com/MohammadMD1383/dynacord-usb-linux.git
+cd dynacord-usb-linux
+./packaging/install.sh
+```
+
+What `install.sh` installs (and **nothing else**):
+1. `/usr/local/bin/dynacord-usb`
+2. `/etc/udev/rules.d/60-dynacord-usb.rules` (grants non-root USB access to `0562:03eb` without blacklisting `snd-usb-audio` globally)
+3. `~/.config/systemd/user/dynacord-usb.service`
+
+To completely remove everything with zero trace:
+
+```bash
+./packaging/uninstall.sh
+```
+
+---
+
+## Real-Hardware Testing Checklist (PowerMate 3 / CMS 3)
+
+Run these commands in order the first time you connect a physical Dynacord console to Linux:
+
+### 1. Capture Full USB Descriptor & EP0 Diagnostic Log
+```bash
+lsusb -v -d 0562:03eb > lsusb-dynacord.txt
+dynacord-usb doctor --save dynacord-doctor.log
+```
+This verifies USB speed (`HighSpeed` 480 Mbps vs `FullSpeed` 12 Mbps), dumps every raw descriptor byte, verifies dynamic endpoint resolution, reads firmware version (`bRequest = 0x56`), tests `PTAJRQ_INPUT_SELECT_REQ` (`bRequest = 0x49`), and verifies UAC1 `SET_CUR` 48 kHz.
+
+### 2. Standalone 4×4 Audio Loopback Test (No PipeWire / DAW Needed)
+```bash
+dynacord-usb test-tone --rate 48000 --preset normal --seconds 8 --wav dynacord-capture.wav
+```
+- Sends distinct sine tones directly to **`USB 1` (440 Hz)**, **`USB 2` (550 Hz)**, **`USB 3` (660 Hz)**, and **`USB 4` (880 Hz)** at `-12 dBFS`.
+- Simultaneously captures **`MAS-L / MON 1`**, **`MAS-R / MON 2`**, **`AUX 1`**, and **`AUX 2`** to `dynacord-capture.wav` while printing live 1-second feedback lock stats and peak dBFS meters.
+- Also try `--rate 44100`, `--rate 88200`, and `--rate 96000` (USB 2.0 only) and `--preset highspeed` (1 ms) / `--preset relaxed` (5 ms).
+
+### 3. Dual-Port MIDI Verification
+```bash
+dynacord-usb midi-monitor --seconds 20 --send-test-note
+```
+Monitors live raw hex bytes on both `DYNACORD USB-MIDI` (Port 1) and `DYNACORD SystemCtrl` (Port 2), and sends a C4 Note On / Note Off test message on Port 1.
+
+### 4. Run Full Linux Audio + MIDI Driver
+Run interactively in a terminal first:
+```bash
+dynacord-usb run --rate 48000 --preset normal
+```
+You should immediately see:
+- **PipeWire Audio Output:** `Dynacord PowerMate / CMS (USB 1-4)` (4 channels)
+- **PipeWire Audio Input:** `Dynacord PowerMate / CMS (MAS-L/R, AUX 1-2)` (4 channels)
+- **ALSA Sequencer MIDI (`aconnect -l`):** `Dynacord USB-MIDI` with ports `DYNACORD USB-MIDI` and `DYNACORD SystemCtrl`
+
+To enable automatic background startup on login:
+```bash
+systemctl --user enable --now dynacord-usb.service
+journalctl --user -u dynacord-usb.service -f
+```
+
+*(Non-PipeWire systems: load `sudo modprobe snd-aloop` and run `dynacord-usb run --backend alsa`.)*
+
+---
+
+## Hardware Capabilities & Latency Presets
+
+| Mode | Channels | Sample Depth | Sample Rates | Audio Transport | MIDI Transport |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **USB 2.0 High-Speed** | 4 IN / 4 OUT | 24-bit signed | 44.1 / 48 / 88.2 / 96 kHz | Bulk IN (bit-transposed I2S) + Isoc OUT (`S24_3LE`) + Isoc IN Feedback | 2 ports (`M4_M4_C1`, 9 B) |
+| **USB 1.1 Full-Speed** | 2 IN / 2 OUT | 24-bit signed | 44.1 / 48 kHz | Isoc IN (`S24_3LE`) + Isoc OUT (`S24_3LE`) | 2 ports (`M4_M4_C1`, 9 B) |
+
+Latency presets (`--preset`) match the official Control Panel (`CPLDynacordUSB.exe`):
+`highspeed` (1 ms / 3 URBs), `rapid` (2 ms / 2 URBs), `fast` (2 ms / 3 URBs), `normal` (3 ms / 3 URBs, default), `relaxed-normal` (4 ms / 4 URBs), `relaxed` (5 ms / 4 URBs).
 
 ---
 
@@ -32,47 +124,29 @@ Clean-room reverse engineering and open-source Linux driver (in **Rust**) for th
 
 ```text
 .
-├── README.md
-├── LICENSE                                      # MIT license for original docs, scripts, and Rust code
+├── Cargo.toml                                   # Rust workspace
+├── crates/
+│   ├── dynacord-proto/                          # #![no_std] zero-dep wire protocol & codecs
+│   └── dynacord-usb/                            # Linux usbdevfs + PipeWire + ALSA MIDI driver & CLI
+├── packaging/
+│   ├── 60-dynacord-usb.rules                    # Non-root udev rule for 0562:03eb
+│   ├── dynacord-usb.service                     # systemd --user service unit
+│   ├── install.sh                               # Safe distro-agnostic installer
+│   └── uninstall.sh                             # Clean uninstaller
 ├── docs/
 │   └── dynacord_usb_audio_technical_paper.md    # Complete reverse-engineering technical specification
-├── analysis/
-│   ├── re_tools.py                              # x64 PE/Capstone disassembly & xref helper
-│   ├── dmaDecode16To04.asm                      # Decoded USB 2.0 Bulk IN bit-transposed I2S codec
-│   ├── usbEncode24STD.asm                       # Decoded Isochronous OUT S24_3LE encoder
-│   ├── dyncrd_u.sys.strings.txt                 # Virtual-addressed string table (core USB driver)
-│   ├── dyncrd_a.sys.strings.txt                 # Virtual-addressed string table (WDM audio shim)
-│   ├── dyncrd_m.sys.strings.txt                 # Virtual-addressed string table (DirectMusic MIDI shim)
-│   └── dyncrd_x64.dll.strings.txt               # Virtual-addressed string table (ASIO COM server)
-└── vendor/
-    ├── README.md                                # Provenance and directory guide
-    ├── SHA256SUMS.txt                           # Integrity checksums of reference binaries
-    ├── ReadMe_USB-driver WIN10.pdf              # Official Dynacord Windows driver release notes
-    └── windows-driver-2.9.95.2/                 # Unpacked official Windows driver files (x64, x64_Win10, x86, x86_Win10)
+├── analysis/                                    # Disassembly helper, decoded ASM, string dumps
+└── vendor/                                      # Extracted reference Windows driver v2.9.95.2 & PDF
 ```
 
 ---
 
-## Hardware Capabilities Summary (`VID 0x0562`, `PID 0x03EB`)
+## Reproducing the Reverse Engineering
 
-| Mode | Channels | Sample Depth | Sample Rates | Audio Transport | MIDI Transport |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **USB 2.0 High-Speed** | 4 IN / 4 OUT | 24-bit signed | 44.1 / 48 / 88.2 / 96 kHz | Bulk IN (bit-transposed I2S) + Isoc OUT (`S24_3LE`) + Isoc IN Feedback | 2 ports (`M4_M4_C1`, 9-byte packets) |
-| **USB 1.1 Full-Speed** | 2 IN / 2 OUT | 24-bit signed | 44.1 / 48 kHz | Isoc IN (`S24_3LE`) + Isoc OUT (`S24_3LE`) | 2 ports (`M4_M4_C1`, 9-byte packets) |
-
-See [`docs/dynacord_usb_audio_technical_paper.md`](docs/dynacord_usb_audio_technical_paper.md) for every USB request, bitfield, frame layout, timing constraint, and error-recovery path.
-
----
-
-## Continuing or Verifying the Reverse Engineering
-
-All reference Windows driver binaries are already extracted under [`vendor/windows-driver-2.9.95.2/`](vendor/windows-driver-2.9.95.2/). To inspect any function or cross-reference using [`analysis/re_tools.py`](analysis/re_tools.py):
+All reference Windows driver binaries are pre-extracted under [`vendor/windows-driver-2.9.95.2/`](vendor/windows-driver-2.9.95.2/):
 
 ```bash
-# Install Python disassembly dependencies (Debian/Ubuntu example)
 sudo apt-get install python3-pefile python3-capstone
-
-# Disassemble any function or find cross-references in dyncrd_u.sys
 python3 analysis/re_tools.py vendor/windows-driver-2.9.95.2/x64_Win10/dyncrd_u.sys dis 0x800051750
 python3 analysis/re_tools.py vendor/windows-driver-2.9.95.2/x64_Win10/dyncrd_u.sys xref 0x800051750
 ```
@@ -81,5 +155,5 @@ python3 analysis/re_tools.py vendor/windows-driver-2.9.95.2/x64_Win10/dyncrd_u.s
 
 ## License & Provenance
 
-- All original documentation, analysis scripts, and Rust source code in this repository are licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
-- The extracted files under [`vendor/`](vendor/) come unmodified from the official publicly distributed Windows driver package by **Dynacord / Bosch Communications** and **Ploytec GmbH (`usb-audio.de`)** (`v2.9.95.2`, archive `612b70-wbb841.zip`), archived solely as an interoperability reference so contributors can verify and continue clean-room Linux driver development. All trademarks and copyrights in the vendor binaries belong to their respective owners.
+- All original Rust code, documentation, packaging scripts, and analysis tools in this repository are licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
+- The extracted files under [`vendor/`](vendor/) come unmodified from the official publicly distributed Windows driver package by **Dynacord / Bosch Communications** and **Ploytec GmbH (`usb-audio.de`)** (`v2.9.95.2`), archived solely as an interoperability reference so contributors can verify and continue clean-room Linux driver development.

@@ -1,0 +1,21 @@
+[package]
+name = "dynacord-usb"
+description = "Distro-agnostic Linux userspace USB Audio & dual-port MIDI driver and diagnostic tool for Dynacord PowerMate 3 / CMS 3 (VID 0x0562, PID 0x03EB)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+default = ["pipewire"]
+pipewire = ["dep:cc", "dep:pkg-config"]
+
+[dependencies]
+dynacord-proto = { path = "../dynacord-proto", features = ["std"] }
+libc = "0.2"
+alsa = "0.9"
+
+[build-dependencies]
+cc = { version = "1", optional = true }
+pkg-config = { version = "0.3", optional = true }

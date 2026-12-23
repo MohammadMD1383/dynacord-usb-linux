@@ -1,0 +1,14 @@
+[package]
+name = "dynacord-proto"
+description = "Clean-room no_std USB wire protocol codecs and state machines for the Dynacord PowerMate 3 / CMS 3 USB Audio & MIDI interface (VID 0x0562, PID 0x03EB)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+default = []
+std = []
+
+[dependencies]

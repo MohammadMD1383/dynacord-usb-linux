@@ -1,0 +1,746 @@
+//! Core full-duplex USB audio & dual-port MIDI streaming engine.
+//!
+//! Runs a dedicated `poll()` loop over the `usbdevfs` file descriptor (optionally elevated to
+//! `SCHED_FIFO` real-time priority), bridging:
+//! - Audio Capture (USB -> Host `AudioRing`, 4-ch `S32_LE`)
+//! - Audio Playback (Host `AudioRing` -> USB, 4-ch USB 2.0 or 2-ch USB 1.1 `S24_3LE`)
+//! - Clock Feedback (USB 2.0 HS Isochronous IN -> `FeedbackTracker` -> Isochronous OUT framing)
+//! - Dual-Port MIDI (`M4_M4_C1` 9-byte packets <-> `MidiByteRing` x 2 ports, RX & TX)
+
+use std::io;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use dynacord_proto::descriptor::TransferType;
+use dynacord_proto::dma_i2s::{
+    calc_bulk_in_urb_size, decode_dma_buffer_4ch, BULK_IN_URB_COUNT, DMA_BLOCK_BYTES,
+    FRAMES_PER_512B_BLOCK,
+};
+use dynacord_proto::feedback::{
+    FeedbackStats, FeedbackTracker, FEEDBACK_PACKETS_PER_URB, FEEDBACK_URB_COUNT,
+};
+use dynacord_proto::midi::{
+    decode_m4_m4_c1, MidiOutPacer, MIDI_IN_URB_COUNT, MIDI_PACKET_SIZE,
+};
+use dynacord_proto::pcm24::{
+    decode_s24_3le_2ch_to_4ch, encode_s24_3le_2ch_from_4ch, encode_s24_3le_4ch,
+};
+use dynacord_proto::{BusSpeed, LatencyPreset, SampleRate};
+
+use crate::ringbuf::{AudioRing, MidiByteRing};
+use crate::usbdevfs::{
+    cancel_and_drain_urblist, poll_usb, reap_urb_nonblocking, try_enable_realtime_priority,
+    AsyncUrb, UrbKind, UsbDevice, USBDEVFS_URB_TYPE_BULK, USBDEVFS_URB_TYPE_INTERRUPT,
+    USBDEVFS_URB_TYPE_ISO,
+};
+
+/// Shared lock-free queues between the USB streaming thread and Linux audio/MIDI backends.
+pub struct StreamQueues {
+    /// Captured audio frames from Dynacord -> Host (`MAS-L/MON1, MAS-R/MON2, AUX1, AUX2`).
+    pub capture_audio: AudioRing,
+    /// Playback audio frames from Host -> Dynacord (`USB 1, USB 2, USB 3, USB 4`).
+    pub playback_audio: AudioRing,
+    /// MIDI IN byte queues: `[0]` = `DYNACORD USB-MIDI`, `[1]` = `DYNACORD SystemCtrl`.
+    pub midi_in: [MidiByteRing; 2],
+    /// MIDI OUT byte queues: `[0]` = `DYNACORD USB-MIDI`, `[1]` = `DYNACORD SystemCtrl`.
+    pub midi_out: [MidiByteRing; 2],
+    /// Live streaming telemetry counters.
+    pub stats: StreamStatsAtomic,
+}
+
+impl StreamQueues {
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
+            // 8192 frames = ~85 ms at 96 kHz, ~170 ms at 48 kHz
+            capture_audio: AudioRing::with_capacity(8192),
+            playback_audio: AudioRing::with_capacity(8192),
+            midi_in: [
+                MidiByteRing::with_capacity(4096),
+                MidiByteRing::with_capacity(4096),
+            ],
+            midi_out: [
+                MidiByteRing::with_capacity(4096),
+                MidiByteRing::with_capacity(4096),
+            ],
+            stats: StreamStatsAtomic::default(),
+        })
+    }
+}
+
+/// Atomic telemetry snapshot updated by the USB streaming thread.
+#[derive(Default)]
+pub struct StreamStatsAtomic {
+    pub capture_frames: AtomicU64,
+    pub playback_frames: AtomicU64,
+    pub capture_urb_errors: AtomicU64,
+    pub playback_urb_errors: AtomicU64,
+    pub feedback_valid: AtomicU64,
+    pub feedback_repaired: AtomicU64,
+    pub feedback_invalid: AtomicU64,
+    pub feedback_last_ms: AtomicU64,
+    pub midi_in_bytes_p1: AtomicU64,
+    pub midi_in_bytes_p2: AtomicU64,
+    pub midi_out_packets: AtomicU64,
+}
+
+/// Configuration for a streaming session.
+#[derive(Debug, Clone, Copy)]
+pub struct EngineConfig {
+    pub sample_rate: SampleRate,
+    pub preset: LatencyPreset,
+    pub enable_midi: bool,
+    pub realtime_priority: Option<i32>,
+}
+
+impl Default for EngineConfig {
+    fn default() -> Self {
+        Self {
+            sample_rate: SampleRate::Hz48000,
+            preset: LatencyPreset::Normal,
+            enable_midi: true,
+            realtime_priority: Some(70),
+        }
+    }
+}
+
+/// Summary returned when a streaming session exits cleanly or due to unplug/error.
+#[derive(Debug, Clone)]
+pub struct SessionSummary {
+    #[allow(dead_code)]
+    pub speed: BusSpeed,
+    #[allow(dead_code)]
+    pub sample_rate: SampleRate,
+    pub capture_frames: u64,
+    pub playback_frames: u64,
+    pub feedback: FeedbackStats,
+    pub capture_urb_errors: u64,
+    pub playback_urb_errors: u64,
+    pub midi_in_bytes: [u64; 2],
+    pub midi_out_packets: u64,
+    pub disconnected: bool,
+}
+
+/// Run the full-duplex USB audio & MIDI streaming loop until `stop_flag` becomes `true`
+/// or the device disconnects / encounters an unrecoverable USB error.
+pub fn run_usb_streaming_session(
+    dev: &mut UsbDevice,
+    cfg: EngineConfig,
+    queues: Arc<StreamQueues>,
+    stop_flag: Arc<AtomicBool>,
+) -> io::Result<SessionSummary> {
+    let speed = dev.endpoints.speed;
+    if !cfg.sample_rate.is_supported(speed) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "Sample rate {} Hz is not supported in {:?} mode (USB 1.1 supports 44100/48000 Hz)",
+                cfg.sample_rate.as_u32(),
+                speed
+            ),
+        ));
+    }
+
+    if let Some(prio) = cfg.realtime_priority {
+        let _ = try_enable_realtime_priority(prio);
+    }
+
+    // 1. Configure & claim interfaces, activate alt settings
+    dev.configure_and_claim_all()?;
+
+    // 2. Initialize internal clock (Bit 1 of 0x49 + 40 ms settle)
+    let _sel_clk = dev.init_internal_clock()?;
+
+    // 3. Arm USB 2.0 Bulk/DMA Audio IN engine (Bits 4 & 5 of 0x49)
+    if speed == BusSpeed::HighSpeed {
+        let _sel_dma = dev.arm_dma_audio_in(speed.channels())?;
+    }
+
+    // 4. Set UAC1 endpoint sample rate on BOTH Audio IN and Audio OUT endpoints
+    dev.set_sample_rate(cfg.sample_rate)?;
+
+    // 5. Reset Bulk IN pipe before first URB submission (USB::resetPipe)
+    if speed == BusSpeed::HighSpeed {
+        let _ = dev.clear_halt(dev.endpoints.audio_in.address);
+    }
+
+    let fd = dev.raw_fd();
+    let eps = dev.endpoints;
+    let hb_ms = cfg.preset.heartbeat_ms();
+    let out_urb_count = cfg.preset.out_urb_count();
+    let out_pkts_per_urb = speed.packets_per_out_urb(hb_ms);
+    let out_bpf = speed.out_bytes_per_frame();
+    let out_ep_max_pkt = eps.audio_out.total_max_packet_bytes().max(out_bpf * 16);
+
+    // Feedback tracker
+    let fb_interval = eps.feedback_in.map(|ep| ep.interval).unwrap_or(4);
+    let mut feedback = FeedbackTracker::new(speed, cfg.sample_rate, fb_interval);
+
+    // Allocate Audio IN URB pool
+    let (bulk_in_urb_bytes, usb1_in_pkt_bytes, usb1_in_pkts_per_urb) = match speed {
+        BusSpeed::HighSpeed => {
+            let (_blocks, bytes) =
+                calc_bulk_in_urb_size(cfg.sample_rate, hb_ms, eps.audio_in.max_packet_bytes());
+            (bytes, 0usize, 0usize)
+        }
+        BusSpeed::FullSpeed => {
+            let pkt = eps.audio_in.total_max_packet_bytes().max(300);
+            let pkts = hb_ms as usize;
+            (pkt * pkts, pkt, pkts)
+        }
+    };
+
+    let mut audio_in_urbs: Vec<AsyncUrb> = (0..BULK_IN_URB_COUNT)
+        .map(|i| match speed {
+            BusSpeed::HighSpeed => AsyncUrb::new(
+                UrbKind::AudioIn,
+                i,
+                USBDEVFS_URB_TYPE_BULK,
+                eps.audio_in.address,
+                bulk_in_urb_bytes,
+                0,
+            ),
+            BusSpeed::FullSpeed => AsyncUrb::new(
+                UrbKind::AudioIn,
+                i,
+                USBDEVFS_URB_TYPE_ISO,
+                eps.audio_in.address,
+                bulk_in_urb_bytes,
+                usb1_in_pkts_per_urb,
+            ),
+        })
+        .collect();
+
+    // Allocate Isochronous OUT URB pool
+    let mut audio_out_urbs: Vec<AsyncUrb> = (0..out_urb_count)
+        .map(|i| {
+            AsyncUrb::new(
+                UrbKind::AudioOut,
+                i,
+                USBDEVFS_URB_TYPE_ISO,
+                eps.audio_out.address,
+                out_ep_max_pkt * out_pkts_per_urb,
+                out_pkts_per_urb,
+            )
+        })
+        .collect();
+
+    // Allocate Isochronous IN Feedback URB pool (USB 2.0 HS only)
+    let fb_slot_bytes = eps
+        .feedback_in
+        .map(|ep| (ep.max_packet_bytes() as usize).max(4))
+        .unwrap_or(4);
+    let mut feedback_urbs: Vec<AsyncUrb> = if let Some(fb_ep) = eps.feedback_in {
+        (0..FEEDBACK_URB_COUNT)
+            .map(|i| {
+                AsyncUrb::new(
+                    UrbKind::FeedbackIn,
+                    i,
+                    USBDEVFS_URB_TYPE_ISO,
+                    fb_ep.address,
+                    fb_slot_bytes * FEEDBACK_PACKETS_PER_URB,
+                    FEEDBACK_PACKETS_PER_URB,
+                )
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    // Allocate MIDI IN & MIDI OUT URBs
+    let midi_in_buf_len = eps
+        .midi_in
+        .map(|ep| (ep.max_packet_bytes() as usize).max(MIDI_PACKET_SIZE))
+        .unwrap_or(MIDI_PACKET_SIZE);
+    let mut midi_in_urbs: Vec<AsyncUrb> = if cfg.enable_midi {
+        if let Some(m_in) = eps.midi_in {
+            let utype = match m_in.transfer_type() {
+                TransferType::Bulk => USBDEVFS_URB_TYPE_BULK,
+                _ => USBDEVFS_URB_TYPE_INTERRUPT,
+            };
+            (0..MIDI_IN_URB_COUNT)
+                .map(|i| AsyncUrb::new(UrbKind::MidiIn, i, utype, m_in.address, midi_in_buf_len, 0))
+                .collect()
+        } else {
+            Vec::new()
+        }
+    } else {
+        Vec::new()
+    };
+
+    let mut midi_out_urbs: Vec<AsyncUrb> = if cfg.enable_midi {
+        if let Some(m_out) = eps.midi_out {
+            let utype = match m_out.transfer_type() {
+                TransferType::Interrupt => USBDEVFS_URB_TYPE_INTERRUPT,
+                _ => USBDEVFS_URB_TYPE_BULK,
+            };
+            vec![AsyncUrb::new(
+                UrbKind::MidiOut,
+                0,
+                utype,
+                m_out.address,
+                MIDI_PACKET_SIZE,
+                0,
+            )]
+        } else {
+            Vec::new()
+        }
+    } else {
+        Vec::new()
+    };
+
+    let mut midi_pacer = MidiOutPacer::new();
+    let mut next_midi_tx_allowed = Instant::now();
+
+    // Scratch buffers (allocated once outside the RT loop!)
+    let max_decode_frames = (bulk_in_urb_bytes / DMA_BLOCK_BYTES + 2) * FRAMES_PER_512B_BLOCK + 512;
+    let mut decode_scratch = vec![[0i32; 4]; max_decode_frames];
+    let max_out_frames_per_pkt = (out_ep_max_pkt / out_bpf).max(16);
+    let mut encode_scratch = vec![[0i32; 4]; max_out_frames_per_pkt];
+    let mut bulk_residual = [0u8; DMA_BLOCK_BYTES];
+    let mut bulk_residual_len = 0usize;
+
+    // Helper closures for submitting each URB type
+    let submit_audio_in = |urb: &mut AsyncUrb| -> io::Result<()> {
+        match speed {
+            BusSpeed::HighSpeed => urb.submit(fd, bulk_in_urb_bytes, 0),
+            BusSpeed::FullSpeed => {
+                for desc in urb.iso_descs_mut().iter_mut().take(usb1_in_pkts_per_urb) {
+                    desc.length = usb1_in_pkt_bytes as u32;
+                    desc.actual_length = 0;
+                    desc.status = 0;
+                }
+                urb.submit(fd, usb1_in_pkt_bytes * usb1_in_pkts_per_urb, usb1_in_pkts_per_urb)
+            }
+        }
+    };
+
+    let submit_feedback = |urb: &mut AsyncUrb| -> io::Result<()> {
+        for desc in urb
+            .iso_descs_mut()
+            .iter_mut()
+            .take(FEEDBACK_PACKETS_PER_URB)
+        {
+            desc.length = fb_slot_bytes as u32;
+            desc.actual_length = 0;
+            desc.status = 0;
+        }
+        urb.submit(
+            fd,
+            fb_slot_bytes * FEEDBACK_PACKETS_PER_URB,
+            FEEDBACK_PACKETS_PER_URB,
+        )
+    };
+
+    let mut total_playback_frames: u64 = 0;
+    let mut total_capture_frames: u64 = 0;
+    let mut capture_urb_errors: u64 = 0;
+    let mut playback_urb_errors: u64 = 0;
+    let mut midi_in_bytes = [0u64; 2];
+    let mut midi_out_packets: u64 = 0;
+
+    let fill_and_submit_audio_out = |urb: &mut AsyncUrb,
+                                     fb: &mut FeedbackTracker,
+                                     scratch: &mut [[i32; 4]],
+                                     pb_counter: &mut u64|
+     -> io::Result<()> {
+        let mut byte_off = 0usize;
+        for pkt_idx in 0..out_pkts_per_urb {
+            let mut frames = fb.next_out_packet_frames() as usize;
+            let max_fit = (out_ep_max_pkt / out_bpf).min(scratch.len());
+            if frames > max_fit {
+                frames = max_fit;
+            }
+            let popped = queues.playback_audio.pop_slice(&mut scratch[..frames]);
+            // Zero-fill any underrun frames cleanly
+            for f in &mut scratch[popped..frames] {
+                *f = [0, 0, 0, 0];
+            }
+            let pkt_bytes = frames * out_bpf;
+            let dst_slice = &mut urb.buffer[byte_off..byte_off + pkt_bytes];
+            let written = match speed {
+                BusSpeed::HighSpeed => encode_s24_3le_4ch(&scratch[..frames], dst_slice),
+                BusSpeed::FullSpeed => encode_s24_3le_2ch_from_4ch(&scratch[..frames], dst_slice),
+            };
+            let desc = &mut urb.iso_descs_mut()[pkt_idx];
+            desc.length = written as u32;
+            desc.actual_length = 0;
+            desc.status = 0;
+            byte_off += written;
+            *pb_counter += frames as u64;
+        }
+        queues
+            .stats
+            .playback_frames
+            .store(*pb_counter, Ordering::Relaxed);
+        urb.submit(fd, byte_off, out_pkts_per_urb)
+    };
+
+    // Prime all initial URBs!
+    let mut prime_res: io::Result<()> = Ok(());
+    for urb in &mut feedback_urbs {
+        if let Err(e) = submit_feedback(urb) {
+            prime_res = Err(e);
+            break;
+        }
+    }
+    if prime_res.is_ok() {
+        for urb in &mut audio_in_urbs {
+            if let Err(e) = submit_audio_in(urb) {
+                prime_res = Err(e);
+                break;
+            }
+        }
+    }
+    if prime_res.is_ok() {
+        for urb in &mut audio_out_urbs {
+            if let Err(e) = fill_and_submit_audio_out(
+                urb,
+                &mut feedback,
+                &mut encode_scratch,
+                &mut total_playback_frames,
+            ) {
+                prime_res = Err(e);
+                break;
+            }
+        }
+    }
+    if prime_res.is_ok() {
+        for urb in &mut midi_in_urbs {
+            if let Err(e) = urb.submit(fd, midi_in_buf_len, 0) {
+                prime_res = Err(e);
+                break;
+            }
+        }
+    }
+
+    if let Err(e) = prime_res {
+        cancel_and_drain_urblist(
+            fd,
+            &mut [
+                &mut audio_in_urbs,
+                &mut audio_out_urbs,
+                &mut feedback_urbs,
+                &mut midi_in_urbs,
+                &mut midi_out_urbs,
+            ],
+            500,
+        );
+        dev.set_idle_alt_settings();
+        return Err(e);
+    }
+
+    // -----------------------------------------------------------------------
+    // Main real-time USB poll + reap loop
+    // -----------------------------------------------------------------------
+    let mut disconnected = false;
+    let mut consecutive_fatal_errors = 0u32;
+
+    while !stop_flag.load(Ordering::Relaxed) {
+        // Kick off MIDI OUT if idle and either TX queue has data (paced >= 1 ms/packet)
+        if let Some(m_out_urb) = midi_out_urbs.get_mut(0) {
+            if !m_out_urb.in_flight && Instant::now() >= next_midi_tx_allowed {
+                if let Some(pkt) = midi_pacer.build_packet(
+                    || queues.midi_out[0].pop_one(),
+                    || queues.midi_out[1].pop_one(),
+                    None,
+                ) {
+                    m_out_urb.buffer[..MIDI_PACKET_SIZE].copy_from_slice(&pkt);
+                    if m_out_urb.submit(fd, MIDI_PACKET_SIZE, 0).is_ok() {
+                        midi_out_packets += 1;
+                        queues
+                            .stats
+                            .midi_out_packets
+                            .store(midi_out_packets, Ordering::Relaxed);
+                        next_midi_tx_allowed = Instant::now() + Duration::from_millis(1);
+                    }
+                }
+            }
+        }
+
+        // Wait up to 2 ms for any URB completion (keeps MIDI OUT responsive even if audio pauses)
+        let revents = match poll_usb(fd, 2) {
+            Ok(r) => r,
+            Err(e) => {
+                if e.raw_os_error() == Some(libc::ENODEV) {
+                    disconnected = true;
+                }
+                break;
+            }
+        };
+
+        if (revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL)) != 0 {
+            // Drain any final reaps, then exit cleanly as disconnected
+            disconnected = true;
+            break;
+        }
+
+        // Reap all currently completed URBs
+        loop {
+            let reaped = match reap_urb_nonblocking(fd) {
+                Ok(Some(item)) => item,
+                Ok(None) => break,
+                Err(e) => {
+                    if e.raw_os_error() == Some(libc::ENODEV) {
+                        disconnected = true;
+                    }
+                    consecutive_fatal_errors += 1;
+                    break;
+                }
+            };
+
+            let (kind, idx) = reaped;
+            match kind {
+                UrbKind::FeedbackIn => {
+                    if let Some(urb) = feedback_urbs.get_mut(idx) {
+                        urb.in_flight = false;
+                        if urb.urb_ref().status == 0 {
+                            let mut off = 0usize;
+                            for p in 0..FEEDBACK_PACKETS_PER_URB {
+                                let d = urb.iso_descs()[p];
+                                let stride = d.length as usize;
+                                let actual = (d.actual_length as usize).min(stride);
+                                if d.status == 0 && actual > 0 && off + actual <= urb.buffer.len() {
+                                    feedback.ingest_packet(&urb.buffer[off..off + actual]);
+                                } else {
+                                    feedback.mark_missed_packet();
+                                }
+                                off += stride;
+                            }
+                            queues
+                                .stats
+                                .feedback_valid
+                                .store(feedback.stats.valid_packets, Ordering::Relaxed);
+                            queues
+                                .stats
+                                .feedback_repaired
+                                .store(feedback.stats.repaired_packets, Ordering::Relaxed);
+                            queues
+                                .stats
+                                .feedback_invalid
+                                .store(feedback.stats.invalid_packets, Ordering::Relaxed);
+                            queues
+                                .stats
+                                .feedback_last_ms
+                                .store(feedback.stats.last_frames_per_ms as u64, Ordering::Relaxed);
+                        }
+                        if let Err(e) = submit_feedback(urb) {
+                            if e.raw_os_error() == Some(libc::ENODEV) {
+                                disconnected = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                UrbKind::AudioIn => {
+                    if let Some(urb) = audio_in_urbs.get_mut(idx) {
+                        urb.in_flight = false;
+                        let st = urb.urb_ref().status;
+                        if st == 0 {
+                            consecutive_fatal_errors = 0;
+                            match speed {
+                                BusSpeed::HighSpeed => {
+                                    let actual = (urb.urb_ref().actual_length.max(0) as usize)
+                                        .min(urb.buffer.len());
+                                    let mut data_off = 0usize;
+
+                                    // Finish any partial 512-byte block carried from prior URB
+                                    if bulk_residual_len > 0 && actual > 0 {
+                                        let need = DMA_BLOCK_BYTES - bulk_residual_len;
+                                        let take = need.min(actual);
+                                        bulk_residual[bulk_residual_len..bulk_residual_len + take]
+                                            .copy_from_slice(&urb.buffer[..take]);
+                                        bulk_residual_len += take;
+                                        data_off = take;
+                                        if bulk_residual_len == DMA_BLOCK_BYTES {
+                                            let n = decode_dma_buffer_4ch(
+                                                &bulk_residual,
+                                                &mut decode_scratch[..FRAMES_PER_512B_BLOCK],
+                                            );
+                                            queues.capture_audio.push_slice(&decode_scratch[..n]);
+                                            total_capture_frames += n as u64;
+                                            bulk_residual_len = 0;
+                                        }
+                                    }
+
+                                    let rem_slice = &urb.buffer[data_off..actual];
+                                    let full_bytes =
+                                        (rem_slice.len() / DMA_BLOCK_BYTES) * DMA_BLOCK_BYTES;
+                                    if full_bytes > 0 {
+                                        let n = decode_dma_buffer_4ch(
+                                            &rem_slice[..full_bytes],
+                                            &mut decode_scratch,
+                                        );
+                                        queues.capture_audio.push_slice(&decode_scratch[..n]);
+                                        total_capture_frames += n as u64;
+                                    }
+                                    let tail = rem_slice.len() - full_bytes;
+                                    if tail > 0 {
+                                        bulk_residual[..tail]
+                                            .copy_from_slice(&rem_slice[full_bytes..]);
+                                        bulk_residual_len = tail;
+                                    }
+                                }
+                                BusSpeed::FullSpeed => {
+                                    let mut off = 0usize;
+                                    for p in 0..usb1_in_pkts_per_urb {
+                                        let d = urb.iso_descs()[p];
+                                        let stride = d.length as usize;
+                                        let actual = (d.actual_length as usize).min(stride);
+                                        if d.status == 0
+                                            && actual >= 6
+                                            && off + actual <= urb.buffer.len()
+                                        {
+                                            let n = decode_s24_3le_2ch_to_4ch(
+                                                &urb.buffer[off..off + actual],
+                                                &mut decode_scratch,
+                                            );
+                                            queues.capture_audio.push_slice(&decode_scratch[..n]);
+                                            total_capture_frames += n as u64;
+                                        }
+                                        off += stride;
+                                    }
+                                }
+                            }
+                            queues
+                                .stats
+                                .capture_frames
+                                .store(total_capture_frames, Ordering::Relaxed);
+                        } else {
+                            capture_urb_errors += 1;
+                            queues
+                                .stats
+                                .capture_urb_errors
+                                .store(capture_urb_errors, Ordering::Relaxed);
+                            if st == -libc::ENODEV || st == -libc::ESHUTDOWN {
+                                disconnected = true;
+                                break;
+                            }
+                            consecutive_fatal_errors += 1;
+                        }
+
+                        if let Err(e) = submit_audio_in(urb) {
+                            if e.raw_os_error() == Some(libc::ENODEV) {
+                                disconnected = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                UrbKind::AudioOut => {
+                    if let Some(urb) = audio_out_urbs.get_mut(idx) {
+                        urb.in_flight = false;
+                        let st = urb.urb_ref().status;
+                        if st != 0 {
+                            playback_urb_errors += 1;
+                            queues
+                                .stats
+                                .playback_urb_errors
+                                .store(playback_urb_errors, Ordering::Relaxed);
+                            if st == -libc::ENODEV || st == -libc::ESHUTDOWN {
+                                disconnected = true;
+                                break;
+                            }
+                        } else {
+                            consecutive_fatal_errors = 0;
+                        }
+                        if let Err(e) = fill_and_submit_audio_out(
+                            urb,
+                            &mut feedback,
+                            &mut encode_scratch,
+                            &mut total_playback_frames,
+                        ) {
+                            if e.raw_os_error() == Some(libc::ENODEV) {
+                                disconnected = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                UrbKind::MidiIn => {
+                    if let Some(urb) = midi_in_urbs.get_mut(idx) {
+                        urb.in_flight = false;
+                        let st = urb.urb_ref().status;
+                        if st == 0 {
+                            let actual = (urb.urb_ref().actual_length.max(0) as usize)
+                                .min(urb.buffer.len());
+                            for chunk in urb.buffer[..actual].chunks_exact(MIDI_PACKET_SIZE) {
+                                let arr: &[u8; MIDI_PACKET_SIZE] = chunk.try_into().unwrap();
+                                let dec = decode_m4_m4_c1(arr);
+                                if !dec.port1_bytes().is_empty() {
+                                    queues.midi_in[0].push_slice(dec.port1_bytes());
+                                    midi_in_bytes[0] += dec.port1_bytes().len() as u64;
+                                    queues
+                                        .stats
+                                        .midi_in_bytes_p1
+                                        .store(midi_in_bytes[0], Ordering::Relaxed);
+                                }
+                                if !dec.port2_bytes().is_empty() {
+                                    queues.midi_in[1].push_slice(dec.port2_bytes());
+                                    midi_in_bytes[1] += dec.port2_bytes().len() as u64;
+                                    queues
+                                        .stats
+                                        .midi_in_bytes_p2
+                                        .store(midi_in_bytes[1], Ordering::Relaxed);
+                                }
+                            }
+                        } else if st == -libc::ENODEV || st == -libc::ESHUTDOWN {
+                            disconnected = true;
+                            break;
+                        }
+                        if let Err(e) = urb.submit(fd, midi_in_buf_len, 0) {
+                            if e.raw_os_error() == Some(libc::ENODEV) {
+                                disconnected = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                UrbKind::MidiOut => {
+                    if let Some(urb) = midi_out_urbs.get_mut(idx) {
+                        urb.in_flight = false;
+                        // Next packet will be submitted at the top of the poll loop once >= 1 ms
+                        // pacing interval elapses, keeping DIN-5 MIDI UART FIFO safe.
+                    }
+                }
+            }
+        }
+
+        if disconnected || consecutive_fatal_errors > 64 {
+            break;
+        }
+    }
+
+    // Clean teardown: discard & reap all in-flight URBs, then return interfaces to Alt Setting 0
+    cancel_and_drain_urblist(
+        fd,
+        &mut [
+            &mut audio_in_urbs,
+            &mut audio_out_urbs,
+            &mut feedback_urbs,
+            &mut midi_in_urbs,
+            &mut midi_out_urbs,
+        ],
+        1000,
+    );
+    if !disconnected {
+        dev.set_idle_alt_settings();
+    }
+
+    Ok(SessionSummary {
+        speed,
+        sample_rate: cfg.sample_rate,
+        capture_frames: total_capture_frames,
+        playback_frames: total_playback_frames,
+        feedback: feedback.stats,
+        capture_urb_errors,
+        playback_urb_errors,
+        midi_in_bytes,
+        midi_out_packets,
+        disconnected,
+    })
+}

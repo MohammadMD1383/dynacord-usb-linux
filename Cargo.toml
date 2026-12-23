@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/dynacord-proto",
+    "crates/dynacord-usb",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/MohammadMD1383/dynacord-usb-linux"
+authors = ["MohammadMD1383 and contributors"]

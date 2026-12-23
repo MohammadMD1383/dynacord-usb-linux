@@ -1,0 +1,16 @@
+[Unit]
+Description=Dynacord PowerMate 3 / CMS 3 USB Audio & MIDI Driver
+After=pipewire.service wireplumber.service sound.target
+Wants=pipewire.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/dynacord-usb run --rate 48000 --preset normal
+Restart=on-failure
+RestartSec=2
+# Allow realtime audio priority if permitted by PAM/limits
+LimitRTPRIO=95
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=default.target
