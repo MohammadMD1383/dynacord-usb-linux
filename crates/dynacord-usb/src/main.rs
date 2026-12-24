@@ -8,7 +8,9 @@ mod diag;
 mod engine;
 mod midi_alsa;
 mod pipewire;
+mod priority;
 mod ringbuf;
+mod settings;
 mod usbdevfs;
 
 use std::io;
@@ -19,12 +21,13 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use dynacord_proto::{LatencyPreset, SampleRate};
+use dynacord_proto::SampleRate;
 
 use crate::alsa_loop::AlsaLoopbackBridge;
 use crate::engine::{run_usb_streaming_session, EngineConfig, StreamQueues};
 use crate::midi_alsa::AlsaMidiBridge;
 use crate::pipewire::PipeWireBridge;
+use crate::settings::Settings;
 use crate::usbdevfs::{find_dynacord_devices, UsbDevice};
 
 static GLOBAL_STOP: AtomicBool = AtomicBool::new(false);
@@ -63,19 +66,23 @@ USAGE:
 
 COMMANDS:
   run           Start the full-duplex USB Audio + dual-port MIDI driver daemon
+  config        Show the saved settings; with options, change and save them
   doctor        Dump USB descriptors, verify endpoints, and run EP0 protocol probes
   test-tone     Standalone 4-ch sine playback (USB 1-4) + capture WAV/dBFS verifier
   midi-monitor  Monitor dual-port M4_M4_C1 MIDI IN and optionally send a test note
   reset         Perform a USB port reset (or --soft vendor 'r' reset)
 
-COMMON OPTIONS:
+COMMON OPTIONS (defaults come from the saved settings, see `config`):
   --rate <HZ>           Sample rate: 44100, 48000 (default), 88200, 96000
   --preset <NAME>       Latency preset: highspeed (1ms), rapid (2ms), fast (2ms),
                         normal (3ms, default), relaxed-normal (4ms), relaxed (5ms)
+  --quantum <FRAMES>    PipeWire/ALSA period frames (default: 256)
+  --buffer <MS|auto>    USB queue length. More = safer, less = lower delay (default: auto)
+  --priority <MODE>     If the PC is too busy for clean audio: ask (default) = ask for the
+                        password once after dropouts, always = ask at start, never
 
 RUN OPTIONS:
   --backend <KIND>      auto (default), pipewire, alsa, none
-  --quantum <FRAMES>    PipeWire/ALSA period frames (default: 256)
   --alsa-capture <DEV>  ALSA loopback capture target (default: hw:Loopback,1,0)
   --alsa-playback <DEV> ALSA loopback playback source (default: hw:Loopback,1,1)
   --no-midi             Disable ALSA Sequencer MIDI ports
@@ -108,23 +115,6 @@ fn next_arg(args: &[String], i: &mut usize, flag: &str) -> Result<String, String
         .ok_or_else(|| format!("Missing value for {flag}"))
 }
 
-fn parse_rate(s: &str) -> Result<SampleRate, String> {
-    let hz: u32 = s
-        .parse()
-        .map_err(|_| format!("Invalid sample rate '{s}'"))?;
-    SampleRate::from_u32(hz).ok_or_else(|| {
-        format!("Unsupported sample rate {hz} Hz (supported: 44100, 48000, 88200, 96000)")
-    })
-}
-
-fn parse_preset(s: &str) -> Result<LatencyPreset, String> {
-    LatencyPreset::from_name(s).ok_or_else(|| {
-        format!(
-            "Unknown preset '{s}' (valid: highspeed, rapid, fast, normal, relaxed-normal, relaxed)"
-        )
-    })
-}
-
 fn make_stop_watcher() -> Arc<AtomicBool> {
     let flag = Arc::new(AtomicBool::new(false));
     let f2 = Arc::clone(&flag);
@@ -139,16 +129,20 @@ fn make_stop_watcher() -> Arc<AtomicBool> {
 
 #[allow(clippy::too_many_arguments)]
 fn run_daemon(
-    rate: SampleRate,
-    preset: LatencyPreset,
+    settings: Settings,
     backend: AudioBackendKind,
-    quantum: u32,
     alsa_cap_dev: &str,
     alsa_pb_dev: &str,
     enable_midi: bool,
     once: bool,
     stop_flag: Arc<AtomicBool>,
 ) -> io::Result<()> {
+    let Settings {
+        rate,
+        preset,
+        quantum,
+        ..
+    } = settings;
     let mut waited_msg_printed = false;
 
     while !stop_flag.load(Ordering::Relaxed) {
@@ -293,6 +287,8 @@ fn run_daemon(
             preset,
             enable_midi: _midi_bridge.is_some(),
             realtime_priority: Some(70),
+            priority_mode: settings.priority,
+            buffer_ms: settings.buffer_ms,
         };
 
         eprintln!(
@@ -315,10 +311,11 @@ fn run_daemon(
         if backend != AudioBackendKind::None {
             let st = &queues.stats;
             eprintln!(
-                "[dynacord-usb] Backend: playback rebuffers={} overruns={}, capture rebuffers={}, console clock {:+} ppm",
+                "[dynacord-usb] Backend: playback rebuffers={} overruns={}, capture rebuffers={}, USB dropouts={}, console clock {:+} ppm",
                 st.playback_rebuffers.load(Ordering::Relaxed),
                 queues.playback_audio.overruns.load(Ordering::Relaxed),
                 st.capture_rebuffers.load(Ordering::Relaxed),
+                st.dropouts.load(Ordering::Relaxed),
                 st.capture_ppm.load(Ordering::Relaxed) as i64,
             );
         }
@@ -352,6 +349,17 @@ fn run_daemon(
     Ok(())
 }
 
+fn run_config(settings: Settings, changed: bool) -> io::Result<()> {
+    if changed {
+        println!("Saved to {}", settings.save()?.display());
+    }
+    print!("{}", settings.to_text());
+    if changed {
+        println!("\nRestart the driver to apply: systemctl --user restart dynacord-usb.service");
+    }
+    Ok(())
+}
+
 fn run_reset(soft: bool) -> io::Result<()> {
     let devices = find_dynacord_devices()?;
     let info = devices.into_iter().next().ok_or_else(|| {
@@ -382,10 +390,9 @@ fn main() -> ExitCode {
     }
 
     let cmd = args[1].as_str();
-    let mut rate = SampleRate::Hz48000;
-    let mut preset = LatencyPreset::Normal;
+    let mut settings = Settings::load();
+    let saved = settings;
     let mut backend = AudioBackendKind::Auto;
-    let mut quantum: u32 = 256;
     let mut alsa_cap = "hw:Loopback,1,0".to_string();
     let mut alsa_pb = "hw:Loopback,1,1".to_string();
     let mut enable_midi = true;
@@ -402,14 +409,9 @@ fn main() -> ExitCode {
     while i < args.len() {
         let a = args[i].as_str();
         let parsed: Result<(), String> = match a {
-            "--rate" => next_arg(&args, &mut i, a).and_then(|v| {
-                rate = parse_rate(&v)?;
-                Ok(())
-            }),
-            "--preset" => next_arg(&args, &mut i, a).and_then(|v| {
-                preset = parse_preset(&v)?;
-                Ok(())
-            }),
+            "--rate" | "--preset" | "--quantum" | "--buffer" | "--priority" => {
+                next_arg(&args, &mut i, a).and_then(|v| settings.set(&a[2..], &v))
+            }
             "--backend" => next_arg(&args, &mut i, a).and_then(|v| {
                 backend = match v.to_ascii_lowercase().as_str() {
                     "auto" => AudioBackendKind::Auto,
@@ -418,12 +420,6 @@ fn main() -> ExitCode {
                     "none" => AudioBackendKind::None,
                     _ => return Err(format!("Unknown backend '{v}'")),
                 };
-                Ok(())
-            }),
-            "--quantum" => next_arg(&args, &mut i, a).and_then(|v| {
-                quantum = v
-                    .parse()
-                    .map_err(|_| format!("Invalid --quantum value '{v}'"))?;
                 Ok(())
             }),
             "--alsa-capture" => next_arg(&args, &mut i, a).map(|v| alsa_cap = v),
@@ -481,10 +477,12 @@ fn main() -> ExitCode {
 
     let stop_flag = make_stop_watcher();
     let res = match cmd {
+        "config" => run_config(settings, settings != saved),
         "doctor" => diag::run_doctor(save_path.as_deref()),
         "test-tone" => diag::run_test_tone(
-            rate,
-            preset,
+            settings.rate,
+            settings.preset,
+            settings.buffer_ms,
             seconds.unwrap_or(5),
             freq,
             gain_db,
@@ -493,10 +491,8 @@ fn main() -> ExitCode {
         ),
         "midi-monitor" => diag::run_midi_monitor(seconds.unwrap_or(30), send_test_note, stop_flag),
         "run" => run_daemon(
-            rate,
-            preset,
+            settings,
             backend,
-            quantum,
             &alsa_cap,
             &alsa_pb,
             enable_midi,

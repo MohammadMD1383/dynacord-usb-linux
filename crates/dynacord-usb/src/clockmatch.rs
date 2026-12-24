@@ -36,10 +36,10 @@ impl Loop {
     }
 }
 
-/// Ring cushion in frames: one USB transfer plus the same again (at least 3 ms) for scheduling
-/// jitter, since most desktops run without realtime priority.
+/// Ring cushion in frames: one USB transfer plus 10 ms for scheduling jitter, since most desktops
+/// run without realtime priority.
 pub fn cushion_frames(sample_rate: u32, urb_frames: usize) -> usize {
-    urb_frames + urb_frames.max(sample_rate as usize * 3 / 1000)
+    urb_frames + sample_rate as usize / 100
 }
 
 /// Frames the USB side has moved since its last per-URB step, assuming it runs continuously.
@@ -240,7 +240,7 @@ mod tests {
             for ppm in [-300.0, -50.0, 0.0, 50.0, 300.0] {
                 for (quantum, urb) in [(128, 144), (256, 144), (1024, 144), (2048, 144), (256, 48)]
                 {
-                    let n = simulate(playback, ppm, quantum, urb, 1.5);
+                    let n = simulate(playback, ppm, quantum, urb, 6.0);
                     assert_eq!(
                         n, 0,
                         "playback={playback} ppm={ppm} quantum={quantum} urb={urb}"

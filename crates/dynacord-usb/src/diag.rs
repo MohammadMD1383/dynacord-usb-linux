@@ -367,9 +367,11 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
 
 /// Standalone 4-channel sine playback (`USB 1..4`) + 4-channel capture (`MAS-L/R`, `AUX 1/2`)
 /// verifier with live dBFS meters, feedback lock stats, and optional 4-channel WAV export.
+#[allow(clippy::too_many_arguments)]
 pub fn run_test_tone(
     sample_rate: SampleRate,
     preset: LatencyPreset,
+    buffer_ms: Option<u32>,
     seconds: u64,
     base_freq_hz: f32,
     gain_db: f32,
@@ -448,6 +450,8 @@ pub fn run_test_tone(
         preset,
         enable_midi: false,
         realtime_priority: Some(70),
+        buffer_ms,
+        ..Default::default()
     };
     let usb_thread =
         thread::spawn(move || run_usb_streaming_session(&mut dev, cfg, q_usb, stop_usb));
@@ -534,10 +538,11 @@ pub fn run_test_tone(
         queues.capture_audio.overruns.load(Ordering::Relaxed)
     );
     println!(
-        "  Playback frames: {} (URB errors: {}, ring underruns: {})",
+        "  Playback frames: {} (URB errors: {}, ring underruns: {}, USB dropouts: {})",
         summary.playback_frames,
         summary.playback_urb_errors,
-        queues.playback_audio.underruns.load(Ordering::Relaxed)
+        queues.playback_audio.underruns.load(Ordering::Relaxed),
+        queues.stats.dropouts.load(Ordering::Relaxed)
     );
     println!(
         "  Feedback stats:  valid={} repaired={} invalid={} nominal_fallbacks={} range={}..{} fr/ms",
@@ -635,6 +640,7 @@ pub fn run_midi_monitor(
         preset: LatencyPreset::Normal,
         enable_midi: true,
         realtime_priority: None,
+        ..Default::default()
     };
     let usb_thread =
         thread::spawn(move || run_usb_streaming_session(&mut dev, cfg, q_usb, stop_usb));

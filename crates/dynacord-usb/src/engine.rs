@@ -27,6 +27,7 @@ use dynacord_proto::pcm24::{
 };
 use dynacord_proto::{BusSpeed, LatencyPreset, SampleRate};
 
+use crate::priority::{request_for_current_thread, PriorityMode};
 use crate::ringbuf::{AudioRing, MidiByteRing};
 use crate::usbdevfs::{
     cancel_and_drain_urblist, poll_usb, reap_urb_nonblocking, try_enable_realtime_priority,
@@ -117,9 +118,14 @@ pub struct StreamStatsAtomic {
     /// first and those caused by applications pausing).
     pub playback_rebuffers: AtomicU64,
     pub capture_rebuffers: AtomicU64,
+    /// Times the USB playback queue ran dry because this program was not scheduled in time.
+    pub dropouts: AtomicU64,
     /// Measured console clock offset against the audio server, in ppm (`i64` bits).
     pub capture_ppm: AtomicU64,
 }
+
+/// USB audio queued in each direction when realtime priority is not available.
+const NON_REALTIME_QUEUE_MS: usize = 24;
 
 /// Configuration for a streaming session.
 #[derive(Debug, Clone, Copy)]
@@ -128,6 +134,10 @@ pub struct EngineConfig {
     pub preset: LatencyPreset,
     pub enable_midi: bool,
     pub realtime_priority: Option<i32>,
+    /// Whether to ask the user for realtime priority when the system does not grant it.
+    pub priority_mode: PriorityMode,
+    /// USB queue length in ms; `None` = automatic.
+    pub buffer_ms: Option<u32>,
 }
 
 impl Default for EngineConfig {
@@ -137,6 +147,8 @@ impl Default for EngineConfig {
             preset: LatencyPreset::Normal,
             enable_midi: true,
             realtime_priority: Some(70),
+            priority_mode: PriorityMode::Never,
+            buffer_ms: None,
         }
     }
 }
@@ -178,9 +190,9 @@ pub fn run_usb_streaming_session(
         ));
     }
 
-    if let Some(prio) = cfg.realtime_priority {
-        let _ = try_enable_realtime_priority(prio);
-    }
+    let realtime = cfg
+        .realtime_priority
+        .is_some_and(try_enable_realtime_priority);
 
     // 1. Configure & claim interfaces, activate alt settings
     dev.configure_and_claim_all()?;
@@ -191,7 +203,19 @@ pub fn run_usb_streaming_session(
     let fd = dev.raw_fd();
     let eps = dev.endpoints;
     let hb_ms = cfg.preset.heartbeat_ms();
-    let out_urb_count = cfg.preset.out_urb_count();
+    // Without realtime priority other programs can delay this thread by many milliseconds, so keep
+    // enough transfers queued in the kernel to ride that out. Plain desktops must work as they are.
+    let queue_ms = match cfg.buffer_ms {
+        Some(ms) => ms as usize,
+        None if realtime => 0,
+        None => NON_REALTIME_QUEUE_MS,
+    };
+    let min_urbs = queue_ms.div_ceil(hb_ms as usize);
+    let out_urb_count = match cfg.buffer_ms {
+        Some(_) => min_urbs.max(2),
+        None => cfg.preset.out_urb_count().max(min_urbs),
+    };
+    let in_urb_count = BULK_IN_URB_COUNT.max(min_urbs);
     let out_pkts_per_urb = speed.packets_per_out_urb(hb_ms);
     let out_bpf = speed.out_bytes_per_frame();
     // Never exceed the endpoint's real wMaxPacketSize: the kernel rejects the whole URB with
@@ -230,7 +254,7 @@ pub fn run_usb_streaming_session(
         }
     };
 
-    let mut audio_in_urbs: Vec<AsyncUrb> = (0..BULK_IN_URB_COUNT)
+    let mut audio_in_urbs: Vec<AsyncUrb> = (0..in_urb_count)
         .map(|i| match speed {
             BusSpeed::HighSpeed => AsyncUrb::new(
                 UrbKind::AudioIn,
@@ -506,6 +530,14 @@ pub fn run_usb_streaming_session(
     let started = Instant::now();
     let mut health_checked = false;
 
+    if !realtime && cfg.priority_mode == PriorityMode::Always {
+        request_for_current_thread(
+            cfg.realtime_priority.unwrap_or(70),
+            "Realtime priority wanted",
+        );
+    }
+    let mut dropouts = 0u32;
+
     while !stop_flag.load(Ordering::Relaxed) {
         if queues.backend_failed.load(Ordering::Acquire) {
             fatal_error = Some(io::Error::other("audio backend connection lost"));
@@ -572,6 +604,7 @@ pub fn run_usb_streaming_session(
         }
 
         // Reap all currently completed URBs
+        let mut out_completed = 0usize;
         loop {
             let reaped = match reap_urb_nonblocking(fd) {
                 Ok(Some(item)) => item,
@@ -751,6 +784,7 @@ pub fn run_usb_streaming_session(
                 UrbKind::AudioOut => {
                     if let Some(urb) = audio_out_urbs.get_mut(idx) {
                         urb.in_flight = false;
+                        out_completed += 1;
                         let st = urb.urb_ref().status;
                         if st != 0 {
                             playback_urb_errors += 1;
@@ -850,6 +884,17 @@ pub fn run_usb_streaming_session(
 
         if disconnected || fatal_error.is_some() {
             break;
+        }
+        // Every queued playback transfer finished before we woke up: the console ran dry.
+        if out_completed >= out_urb_count {
+            dropouts += 1;
+            queues.stats.dropouts.fetch_add(1, Ordering::Relaxed);
+            if dropouts == 3 && !realtime && cfg.priority_mode == PriorityMode::Ask {
+                request_for_current_thread(
+                    cfg.realtime_priority.unwrap_or(70),
+                    "The computer is too busy and audio dropped out",
+                );
+            }
         }
         if consecutive_fatal_errors > 64 || capture_error_streak > 64 {
             fatal_error = Some(io::Error::other("too many consecutive USB transfer errors"));

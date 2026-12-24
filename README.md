@@ -132,7 +132,14 @@ You should immediately see:
 
 The console runs on its own crystal. The driver measures the offset and lets PipeWire's resampler follow it, so playback and capture stay click-free; when it stops it prints the measured offset and the number of rebuffers (gaps).
 
-**Realtime priority (recommended for low latency):** without it the USB thread competes with normal programs and may drop out under heavy load. On Arch, install `realtime-privileges` and add your user to the `realtime` group; on Debian/Ubuntu/Fedora, allow `rtprio` for the `audio` group in `/etc/security/limits.d/`. If you hear dropouts, use `--preset relaxed`.
+**Settings:** like the Windows control panel, settings are saved and used by every command and the background service:
+```bash
+dynacord-usb config                     # show
+dynacord-usb config --preset relaxed    # change and save
+```
+Available: `--rate`, `--preset`, `--quantum`, `--buffer <ms|auto>` and `--priority <ask|always|never>`. Options given to `run` apply to that run only.
+
+**Busy computers:** no extra packages or realtime permissions are needed; without them the driver queues more audio (24 ms). If the computer is still too busy and audio really drops out, it asks for your password once (`pkexec`) to raise its own priority until it stops. Use `--priority never` to turn that off.
 
 To enable automatic background startup on login:
 ```bash
