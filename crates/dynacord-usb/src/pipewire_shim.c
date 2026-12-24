@@ -1,3 +1,5 @@
+#define _GNU_SOURCE /* RTLD_DEFAULT */
+
 #include "pipewire_shim.h"
 
 #include <pipewire/impl.h>
@@ -7,9 +9,10 @@
 #include <spa/param/audio/format-utils.h>
 #include <spa/param/latency-utils.h>
 #include <spa/pod/builder.h>
-#include <spa/utils/dll.h>
 
+#include <dlfcn.h>
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +24,30 @@
 #define PLAYBACK_NODE "dynacord_usb_playback_4ch"
 
 static const char *const channel_names[] = { "FL", "FR", "RL", "RR" };
+
+/* Smooths the times at which blocks arrive (a delay-locked loop with the same formulas as
+ * spa/utils/dll.h, which PipeWire 0.3.48 does not install). */
+struct smoother {
+    double z1, z2, z3;
+    double w0, w1, w2;
+};
+
+static void smoother_init(struct smoother *s, uint64_t block, uint32_t rate) {
+    const double bandwidth_hz = 0.128;
+    double w = 2.0 * M_PI * bandwidth_hz * block / rate;
+    s->z1 = s->z2 = s->z3 = 0.0;
+    s->w0 = 1.0 - exp(-20.0 * w);
+    s->w1 = w * 1.5 / block;
+    s->w2 = w / 1.5;
+}
+
+/* `late` is in frames. Returns the speed of the console's clock, 1 = nominal. */
+static double smoother_update(struct smoother *s, double late) {
+    s->z1 += s->w0 * (s->w1 * late - s->z1);
+    s->z2 += s->w0 * (s->z1 - s->z2);
+    s->z3 += s->w2 * s->z2;
+    return 1.0 - (s->z2 + s->z3);
+}
 
 struct dynacord_pw_ctx {
     struct pw_thread_loop *loop;
@@ -53,7 +80,7 @@ struct dynacord_pw_ctx {
     uint32_t reported_latency[2];
     /* Only used on data_loop: */
     struct spa_io_position *position;
-    struct spa_dll dll;
+    struct smoother smoother;
     uint64_t last_cycle_ns;
     double expected_ns; /* smoothed time at which the next block is complete */
     double cycle_speed;
@@ -150,12 +177,11 @@ static void clock_graph(struct dynacord_pw_ctx *ctx) {
         double late_ns = complete_ns - ctx->expected_ns;
         ctx->first_cycle = now - ctx->last_cycle_ns > cycle_ns + 100 * SPA_NSEC_PER_MSEC;
         if (ctx->first_cycle || late_ns > 5e6 || late_ns < -5e6) {
-            spa_dll_init(&ctx->dll);
-            spa_dll_set_bw(&ctx->dll, SPA_DLL_BW_MAX, target->duration, target->rate.denom);
+            smoother_init(&ctx->smoother, target->duration, target->rate.denom);
             ctx->expected_ns = complete_ns;
             late_ns = 0;
         }
-        ctx->cycle_speed = spa_dll_update(&ctx->dll, late_ns * 1e-9 * target->rate.denom);
+        ctx->cycle_speed = smoother_update(&ctx->smoother, late_ns * 1e-9 * target->rate.denom);
         /* The sample may have to wait for the rest of its transfer. If the computer was busy and
          * several cycles are due, still give the applications time to finish each. */
         ctx->due_ns = SPA_MAX(ctx->expected_ns + 1e9 * transfer / ctx->sample_rate,
@@ -482,6 +508,23 @@ static const struct spa_pod *build_audio_format(
     return spa_format_audio_raw_build(b, SPA_PARAM_EnumFormat, &info);
 }
 
+/* Looked up at run time: PipeWire 0.3.48, which releases are built with, has neither function,
+ * and a direct call would stop the whole driver from loading there. */
+static struct pw_loop *stream_data_loop(struct pw_stream *stream) {
+    struct pw_loop *(*of_stream)(struct pw_stream *) =
+        (struct pw_loop *(*)(struct pw_stream *))dlsym(RTLD_DEFAULT, "pw_stream_get_data_loop");
+    if (of_stream) {
+        return of_stream(stream);
+    }
+    struct pw_data_loop *(*of_context)(struct pw_context *) =
+        (struct pw_data_loop * (*)(struct pw_context *))
+            dlsym(RTLD_DEFAULT, "pw_context_get_data_loop");
+    if (!of_context) {
+        return NULL;
+    }
+    return pw_data_loop_get_loop(of_context(pw_core_get_context(pw_stream_get_core(stream))));
+}
+
 /* The list of event sources belongs to the realtime thread, so change it there. */
 static int do_add_clock_sources(struct spa_loop *loop, bool async, uint32_t seq, const void *data,
                               size_t size, void *userdata) {
@@ -687,9 +730,12 @@ dynacord_pw_ctx *dynacord_pw_start(
 
     /* The realtime loop exists once the stream is connected. */
     if (console_clock) {
-        struct pw_context *context =
-            pw_core_get_context(pw_stream_get_core(ctx->capture_stream));
-        ctx->data_loop = pw_data_loop_get_loop(pw_context_get_data_loop(context));
+        ctx->data_loop = stream_data_loop(ctx->capture_stream);
+        if (!ctx->data_loop) {
+            set_err(err_buf, err_buf_len, "PipeWire gives no access to its realtime loop");
+            dynacord_pw_stop(ctx);
+            return NULL;
+        }
         pw_loop_invoke(ctx->data_loop, do_add_clock_sources, 0, NULL, 0, true, ctx);
         if (!ctx->ready_event || !ctx->cycle_timer) {
             set_err(err_buf, err_buf_len, "could not create the clock event");

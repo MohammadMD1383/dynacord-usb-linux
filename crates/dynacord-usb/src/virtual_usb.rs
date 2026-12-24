@@ -128,6 +128,15 @@ struct Pending {
     offset: usize,
 }
 
+/// Uses up one of the requested faults. Only the console thread takes from these counters.
+fn take_one(count: &AtomicU32) -> bool {
+    let some = count.load(Ordering::Relaxed) > 0;
+    if some {
+        count.fetch_sub(1, Ordering::Relaxed);
+    }
+    some
+}
+
 struct State {
     epoch: Instant,
     /// Microframes simulated since `epoch`.
@@ -347,7 +356,6 @@ impl VirtualConsole {
     }
 
     /// Frames received on the outputs, oldest first (the last few seconds).
-    #[cfg_attr(not(test), allow(dead_code))]
     #[cfg_attr(not(all(test, feature = "pipewire")), allow(dead_code))]
     pub fn take_played(&self) -> Vec<[i32; 4]> {
         self.st.lock().unwrap().played.drain(..).collect()
@@ -418,12 +426,7 @@ impl VirtualConsole {
                 std::array::from_fn(|i| self.sample(st, first + i as u64));
             st.captured_frames += BLOCK;
 
-            let lose = self
-                .faults
-                .lose_capture_blocks
-                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1))
-                .is_ok();
-            if lose || st.audio_in.is_empty() {
+            if take_one(&self.faults.lose_capture_blocks) || st.audio_in.is_empty() {
                 self.observed
                     .lost_capture_frames
                     .fetch_add(BLOCK, Ordering::Relaxed);
@@ -457,13 +460,9 @@ impl VirtualConsole {
             };
             if actual >= len {
                 let p = st.audio_in.pop_front().unwrap();
-                let take = |a: &AtomicU32| {
-                    a.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1))
-                        .is_ok()
-                };
-                if take(&self.faults.fail_capture_urbs) {
+                if take_one(&self.faults.fail_capture_urbs) {
                     st.finish(p, -libc::EPROTO, 0);
-                } else if take(&self.faults.short_capture_urbs) {
+                } else if take_one(&self.faults.short_capture_urbs) {
                     st.finish(p, 0, len - DMA_BLOCK_BYTES);
                 } else {
                     st.finish(p, 0, actual);
