@@ -36,6 +36,11 @@ impl AlsaMidiBridge {
         seq.set_client_name(&client_name)
             .map_err(|e| io::Error::other(e.to_string()))?;
 
+        // The defaults (200 cells of 28 bytes) make the kernel drop any SysEx above ~5.6 kB, plus the
+        // message after it. 2000 cells is the kernel maximum and holds 56 kB in one event.
+        let _ = seq.set_client_pool_input(2000);
+        let _ = seq.input().set_input_buffer_size(65536);
+
         let client_id = seq
             .client_id()
             .map_err(|e| io::Error::other(e.to_string()))?;
@@ -101,7 +106,8 @@ fn run_midi_loop(
 
     let mut fds = (&seq, Some(Direction::Capture)).get().unwrap_or_default();
     let mut raw_rx_buf = [0u8; 64];
-    let mut raw_tx_buf = [0u8; 256];
+    // `snd_midi_event_decode` drops a SysEx event entirely if it does not fit, so be generous.
+    let mut raw_tx_buf = vec![0u8; 65536];
 
     while !local_stop.load(Ordering::Relaxed) && !external_stop.load(Ordering::Relaxed) {
         let mut did_work = false;

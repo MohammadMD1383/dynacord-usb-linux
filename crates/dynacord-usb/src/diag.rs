@@ -300,24 +300,6 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
                             }
                         }
 
-                        if eps.speed == BusSpeed::HighSpeed {
-                            match dev.arm_dma_audio_in(4) {
-                                Ok(sel) => {
-                                    let _ = writeln!(
-                                        out,
-                                        "    [OK]   SET 0x49 Arm Bulk DMA IN -> wrote 0x{:02x}",
-                                        sel
-                                    );
-                                }
-                                Err(e) => {
-                                    let _ = writeln!(
-                                        out,
-                                        "    [FAIL] SET 0x49 Arm Bulk DMA IN failed: {e}"
-                                    );
-                                }
-                            }
-                        }
-
                         match dev.set_sample_rate(SampleRate::Hz48000) {
                             Ok(()) => {
                                 let _ = writeln!(
@@ -343,6 +325,24 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
                             Err(e) => {
                                 let _ =
                                     writeln!(out, "    [FAIL] UAC1 SET_CUR 48000 Hz failed: {e}");
+                            }
+                        }
+
+                        if eps.speed == BusSpeed::HighSpeed {
+                            match dev.arm_dma_audio_in(4) {
+                                Ok(sel) => {
+                                    let _ = writeln!(
+                                        out,
+                                        "    [OK]   SET 0x49 Arm Bulk DMA IN -> wrote 0x{:02x}",
+                                        sel
+                                    );
+                                }
+                                Err(e) => {
+                                    let _ = writeln!(
+                                        out,
+                                        "    [FAIL] SET 0x49 Arm Bulk DMA IN failed: {e}"
+                                    );
+                                }
                             }
                         }
 
@@ -657,7 +657,7 @@ pub fn run_midi_monitor(
         }
 
         let mut got_any = false;
-        for port in 0..2 {
+        for (port, name) in MIDI_PORT_NAMES.iter().enumerate() {
             let mut batch = Vec::new();
             while let Some(b) = queues.midi_in[port].pop_one() {
                 batch.push(b);
@@ -671,7 +671,7 @@ pub fn run_midi_monitor(
                     "[{:>6.3}s RX Port {} ({})] ",
                     start.elapsed().as_secs_f64(),
                     port + 1,
-                    MIDI_PORT_NAMES[port]
+                    name
                 );
                 for b in &batch {
                     print!("{:02X} ", b);

@@ -2,6 +2,8 @@
 //! for Dynacord PowerMate 3 / CMS 3 (`VID 0x0562`, `PID 0x03EB`).
 
 mod alsa_loop;
+#[cfg_attr(not(feature = "pipewire"), allow(dead_code))]
+mod clockmatch;
 mod diag;
 mod engine;
 mod midi_alsa;
@@ -73,7 +75,7 @@ COMMON OPTIONS:
 
 RUN OPTIONS:
   --backend <KIND>      auto (default), pipewire, alsa, none
-  --quantum <FRAMES>    PipeWire/ALSA period frames (default: 128)
+  --quantum <FRAMES>    PipeWire/ALSA period frames (default: 256)
   --alsa-capture <DEV>  ALSA loopback capture target (default: hw:Loopback,1,0)
   --alsa-playback <DEV> ALSA loopback playback source (default: hw:Loopback,1,1)
   --no-midi             Disable ALSA Sequencer MIDI ports
@@ -310,6 +312,16 @@ fn run_daemon(
         drop(_midi_bridge);
         drop(_pw_bridge);
         drop(_alsa_bridge);
+        if backend != AudioBackendKind::None {
+            let st = &queues.stats;
+            eprintln!(
+                "[dynacord-usb] Backend: playback rebuffers={} overruns={}, capture rebuffers={}, console clock {:+} ppm",
+                st.playback_rebuffers.load(Ordering::Relaxed),
+                queues.playback_audio.overruns.load(Ordering::Relaxed),
+                st.capture_rebuffers.load(Ordering::Relaxed),
+                st.capture_ppm.load(Ordering::Relaxed) as i64,
+            );
+        }
 
         match res {
             Ok(summary) => {
@@ -373,7 +385,7 @@ fn main() -> ExitCode {
     let mut rate = SampleRate::Hz48000;
     let mut preset = LatencyPreset::Normal;
     let mut backend = AudioBackendKind::Auto;
-    let mut quantum: u32 = 128;
+    let mut quantum: u32 = 256;
     let mut alsa_cap = "hw:Loopback,1,0".to_string();
     let mut alsa_pb = "hw:Loopback,1,1".to_string();
     let mut enable_midi = true;

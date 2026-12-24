@@ -325,24 +325,30 @@ impl UsbDevice {
         self.fd
     }
 
-    /// Select Configuration 0 (`bConfigurationValue`, typically `1`) and sleep 50 ms
-    /// matching `PGKernelDevice::selectConfiguration`.
-    pub fn set_configuration(&self, config_val: u8) -> io::Result<()> {
+    /// Make sure Configuration index 0 is active, as `PGKernelDevice::selectConfiguration` does.
+    ///
+    /// Linux normally selected it at enumeration already. If the kernel picked another one, its
+    /// drivers must be unbound first: `USBDEVFS_SETCONFIGURATION` fails with `EBUSY` while any
+    /// interface is claimed, so this has to run before `disconnect_and_claim`.
+    pub fn set_configuration(&mut self, config_val: u8) -> io::Result<()> {
         if self.info.current_config == Some(config_val) {
             return Ok(());
+        }
+        for ifno in 0..32 {
+            let mut cmd = UsbdevfsIoctl {
+                ifno,
+                ioctl_code: USBDEVFS_DISCONNECT as c_int,
+                data: ptr::null_mut(),
+            };
+            unsafe { libc::ioctl(self.fd, USBDEVFS_IOCTL as _, &mut cmd) };
         }
         let mut cfg: c_uint = config_val as c_uint;
         let rc = unsafe { libc::ioctl(self.fd, USBDEVFS_SETCONFIGURATION as _, &mut cfg) };
         if rc < 0 {
-            let err = io::Error::last_os_error();
-            // EBUSY is normal when Linux has already selected Configuration 1 and a kernel driver
-            // is bound to an interface prior to disconnect_and_claim.
-            if err.raw_os_error() != Some(libc::EBUSY) {
-                return Err(err);
-            }
-        } else {
-            thread::sleep(Duration::from_millis(control::DELAY_POST_SET_CONFIG_MS));
+            return Err(io::Error::last_os_error());
         }
+        self.info.current_config = Some(config_val);
+        thread::sleep(Duration::from_millis(control::DELAY_POST_SET_CONFIG_MS));
         Ok(())
     }
 
@@ -404,15 +410,46 @@ impl UsbDevice {
     /// Claim and activate the resolved audio/MIDI interfaces & alt settings.
     pub fn configure_and_claim_all(&mut self) -> io::Result<()> {
         let eps = self.endpoints;
+        self.set_configuration(eps.configuration_value)?;
         self.disconnect_and_claim(eps.out_interface)?;
         if eps.in_interface != eps.out_interface {
             self.disconnect_and_claim(eps.in_interface)?;
         }
-        // Now that interfaces are detached/claimed, ensure configuration is active
-        let _ = self.set_configuration(eps.configuration_value);
         self.set_interface(eps.out_interface, eps.out_alt_setting)?;
         if eps.in_interface != eps.out_interface || eps.in_alt_setting != eps.out_alt_setting {
             self.set_interface(eps.in_interface, eps.in_alt_setting)?;
+        }
+        // The Windows driver waits 50 ms after activating the alternate settings before its first
+        // vendor request (fn_800050a50).
+        thread::sleep(Duration::from_millis(control::DELAY_POST_SET_CONFIG_MS));
+        Ok(())
+    }
+
+    /// Bring the device from "interfaces active" to "ready for URBs", in the exact order used by
+    /// the Windows driver (`fn_8000440e0`, then `fn_800039c50` / `fn_8000244d0`):
+    ///
+    /// 1. select the internal clock (`0x49` bit 1) and let it settle for 40 ms;
+    /// 2. set the sample rate on the IN and OUT endpoints;
+    /// 3. *then* arm the bulk capture engine (`0x49` bits 4 and 5), USB 2.0 only;
+    /// 4. reset the bulk IN pipe.
+    ///
+    /// The order of 2 and 3 matters to the vendor driver, which sends every sample-rate request
+    /// before arming. The in-tree Linux driver for the sibling TASCAM US-144MKII does the same.
+    pub fn prepare_streaming(&self, rate: dynacord_proto::SampleRate) -> io::Result<()> {
+        self.init_internal_clock()?;
+        self.set_sample_rate(rate)?;
+        let in_ep = self.endpoints.audio_in.address;
+        if let Ok(hz) = self.get_endpoint_sample_rate(in_ep) {
+            if hz != rate.as_u32() {
+                eprintln!(
+                    "[dynacord-usb] Warning: device reports {hz} Hz after requesting {} Hz",
+                    rate.as_u32()
+                );
+            }
+        }
+        if self.endpoints.speed == BusSpeed::HighSpeed {
+            self.arm_dma_audio_in(self.endpoints.speed.channels())?;
+            let _ = self.clear_halt(in_ep);
         }
         Ok(())
     }
@@ -790,13 +827,17 @@ impl Drop for AsyncUrb {
 }
 
 /// Poll the usbdevfs fd for completed URBs (`POLLOUT`) or disconnect (`POLLERR`/`POLLHUP`).
-pub fn poll_usb(fd: RawFd, timeout_ms: i32) -> io::Result<i16> {
+pub fn poll_usb(fd: RawFd, timeout: Duration) -> io::Result<i16> {
     let mut pfd = libc::pollfd {
         fd,
         events: libc::POLLOUT,
         revents: 0,
     };
-    let rc = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
+    let ts = libc::timespec {
+        tv_sec: timeout.as_secs() as _,
+        tv_nsec: timeout.subsec_nanos() as _,
+    };
+    let rc = unsafe { libc::ppoll(&mut pfd, 1, &ts, ptr::null()) };
     if rc < 0 {
         let e = io::Error::last_os_error();
         if e.raw_os_error() == Some(libc::EINTR) {
@@ -853,7 +894,7 @@ pub fn cancel_and_drain_urblist(fd: RawFd, pools: &mut [&mut [AsyncUrb]], timeou
             }
             break;
         }
-        let _ = poll_usb(fd, 5);
+        let _ = poll_usb(fd, Duration::from_millis(5));
         while let Ok(Some((kind, idx))) = reap_urb_nonblocking(fd) {
             for pool in pools.iter_mut() {
                 if let Some(u) = pool.get_mut(idx) {
