@@ -54,6 +54,12 @@ impl AlsaLoopbackBridge {
             period_frames,
         )?;
 
+        // Fixed cushion against scheduling jitter. Unlike the PipeWire backend this one does not
+        // match clocks, so an occasional dropout from drift is expected.
+        queues
+            .playback_prefill
+            .store(period_frames as usize * 2, Ordering::Release);
+
         let local_stop = Arc::new(AtomicBool::new(false));
         let mut threads = Vec::new();
 

@@ -154,6 +154,10 @@ impl ParsedDescriptors {
             let len = raw[pos] as usize;
             let dtype = raw[pos + 1];
             if len < 2 || pos + len > raw.len() {
+                // Tolerate trailing garbage once endpoints are known, as the Windows USBD parser does.
+                if endpoint_count > 0 {
+                    break;
+                }
                 return Err(DescriptorError::InvalidDescriptorLength);
             }
             let d = &raw[pos..pos + len];
@@ -325,19 +329,23 @@ impl ParsedDescriptors {
     }
 
     fn resolve_usb1_fs(&self) -> Result<ResolvedEndpoints, DescriptorError> {
+        // fn_800068c80 describes Interface 0 Alt 1 (OUT) and Interface 1 Alt 1 (IN) at both speeds.
         let audio_out = self
-            .find_ep(None, None, TransferType::Isochronous, false, 16)
+            .find_ep(Some(0), Some(1), TransferType::Isochronous, false, 16)
+            .or_else(|| self.find_ep(None, None, TransferType::Isochronous, false, 16))
             .ok_or(DescriptorError::MissingAudioOutEndpoint)?;
         let out_if = audio_out.interface_number;
         let out_alt = audio_out.alt_setting;
 
         let audio_in = self
-            .iter_endpoints()
-            .find(|ep| {
-                ep.interface_number != out_if
-                    && ep.transfer_type() == TransferType::Isochronous
-                    && ep.is_in()
-                    && ep.max_packet_bytes() >= 16
+            .find_ep(Some(1), Some(1), TransferType::Isochronous, true, 16)
+            .or_else(|| {
+                self.iter_endpoints().find(|ep| {
+                    ep.interface_number != out_if
+                        && ep.transfer_type() == TransferType::Isochronous
+                        && ep.is_in()
+                        && ep.max_packet_bytes() >= 16
+                })
             })
             .or_else(|| self.find_ep(None, None, TransferType::Isochronous, true, 16))
             .ok_or(DescriptorError::MissingAudioInEndpoint)?;

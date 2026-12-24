@@ -13,7 +13,7 @@ The Dynacord PowerMate 3 / CMS 3 USB interface is a **non-class-compliant, vendo
 
 1. **Hybrid Isochronous OUT + Bulk IN Audio Transport (USB 2.0 High-Speed):** Playback uses standard Isochronous OUT (`S24_3LE`), whereas 4-channel capture runs over a **Bulk IN** endpoint on Interface 1 Alt Setting 1 that must first be armed via a proprietary vendor control request (`bRequest = 0x49`, setting Bits 4 and 5).
 2. **Bit-Transposed I2S Wire Encoding on USB 2.0 Audio IN:** Rather than packed PCM, USB 2.0 capture delivers zero-header 512-byte blocks (`8 frames × 64 bytes/frame`) containing raw, bit-plane-transposed I2S serial-port captures where channels `0/1` occupy bit plane `0` and channels `2/3` occupy bit plane `1` across two 32-byte L/R half-cycles.
-3. **Proprietary Ploytec Isochronous Feedback Format:** Clock synchronization uses an Isochronous IN feedback pipe on Interface 1 Alt Setting 1 delivering 4-byte packets where `pkt[0]` (`int8_t`) is a direct integer count of audio frames for the next 1 ms (or packet) interval and `pkt[1]` (`int8_t`) carries the previous interval's count for missed-packet repair — incompatible with standard UAC1 `10.14` / UAC2 `16.16` fixed-point feedback.
+3. **Proprietary Ploytec Isochronous Feedback Format:** Clock synchronization uses an Isochronous IN feedback pipe on Interface 1 Alt Setting 1 delivering 3-byte packets where `pkt[0]` (`int8_t`) is a direct integer count of audio frames for the next 1 ms (or packet) interval and `pkt[1]` (`int8_t`) carries the previous interval's count for missed-packet repair — incompatible with standard UAC1 `10.14` / UAC2 `16.16` fixed-point feedback.
 4. **Proprietary 9-Byte Dual-Port MIDI Framing (`M4_M4_C1`):** Both MIDI ports (`DYNACORD USB-MIDI` and `DYNACORD SystemCtrl`) are multiplexed into fixed 9-byte transfers (`4 bytes Port 1 + 4 bytes Port 2 + 1 byte C-Port`, padded with `0xFD`) on Interface 0 Alt Setting 1, with host-side UART baud-rate pacing (`3.1211 bytes/packet` average) to prevent hardware TX FIFO overrun.
 
 On **USB 1.1 Full-Speed**, the device falls back to a simpler 2-in / 2-out (`44.1 / 48 kHz`, 24-bit) mode using standard packed `S24_3LE` over Isochronous IN and Isochronous OUT, while retaining the same `M4_M4_C1` dual-port MIDI protocol.
@@ -140,7 +140,7 @@ In `PGKernelDevice::selectConfiguration` (`0x80005a3e0`):
 | Audio IN Wire Format | Zero-header 512 B blocks, **bit-transposed I2S** | Packed **`S24_3LE`** (6 bytes/frame) |
 | Audio OUT Endpoint | Interface 0 Alt 1 — **Isochronous OUT** | Audio OUT Interface — **Isochronous OUT** |
 | Audio OUT Wire Format | Packed **`S24_3LE`** (12 bytes/frame) | Packed **`S24_3LE`** (6 bytes/frame) |
-| Clock Feedback Endpoint | Interface 1 Alt 1 — **Isochronous IN** (4 B/pkt) | Standard / implicit FS framing |
+| Clock Feedback Endpoint | Interface 1 Alt 1 — **Isochronous IN** (3 B/pkt) | None: OUT packet sizes replay the received IN packet sizes (§6.4) |
 | MIDI IN / OUT Endpoints | Interface 0 Alt 1 — Int/Bulk IN & Bulk/Int OUT | Interface 0 Alt 1 — Int/Bulk IN & Bulk/Int OUT |
 | MIDI Wire Format | 9-byte **`M4_M4_C1`** (`0xFD` pad, `0xE0` C-port) | 9-byte **`M4_M4_C1`** (`0xFD` pad, `0xE0` C-port) |
 
@@ -319,7 +319,7 @@ The Dynacord hardware is the **clock master** (asynchronous Isochronous OUT). Ra
 
 - **In-flight depth:** 9 Isochronous IN URBs.
 - **Packets per URB:** 5 packets.
-- **Bytes per packet:** 4 bytes (`pkt[0..3]`).
+- **Bytes per packet:** requested at the full `wMaxPacketSize` (`fn_80004cb80`); the device returns **3 bytes**. `fn_800053b70` counts a packet of any other length as an error, and more than 40 consecutive errors restart the stream. Only `pkt[0]` and `pkt[1]` carry data. The in-tree Linux driver `snd-usb-us144mkii` for the sibling Ploytec device TASCAM US-144MKII also uses 3 bytes.
 
 ### 6.2 Feedback Packet Decoding (`fn_80004bcd0` & `fn_80004bb50`)
 
@@ -335,9 +335,13 @@ Each feedback packet reports the exact number of audio frames required for the n
 
 #### Case B: `bInterval != 4` (`fn_80004bb50`)
 
-- `pkt[0] as i8` directly specifies the audio frame count for a **single** Isochronous OUT packet (clamped within `[nominal - margin, nominal + margin]`).
+- `pkt[0] as i8` directly specifies the audio frame count for a **single** Isochronous OUT packet, accepted within `[base - 1, base + 1]` with `base = sample_rate / 8000` (values from `fn_80004b050`).
+
+In both cases every feedback value is replayed exactly once. The Windows driver stores the counts in a ring of 320 microframes whose read and write positions both start at 0, so playback follows the feedback 40 ms later; a lost packet is first filled with the nominal pattern and then repaired in place.
 
 ### 6.3 8-Microframe Distribution Algorithm (`fn_80004ae40`)
+
+*(The patterns below were confirmed by executing the function in an emulator, see `analysis/emulate_golden.py`.)*
 
 For USB 2.0 High-Speed (`bInterval == 4`), `fn_80004ae40` spreads a 1 ms feedback total `N` (e.g., `44`, `45`, `48`, `88`, `89`, `96`) evenly across the 8 microframes (`u = 0..7`) of that 1 ms frame:
 
@@ -349,6 +353,10 @@ For example, at 44,100 Hz (`base = 44`):
 - A 1 ms feedback packet reporting `45` distributes as `[6, 6, 5, 6, 5, 6, 5, 6]` (`45` frames = `540` bytes/ms).
 
 At 48,000 Hz (`base = 48`), nominal `48` distributes cleanly as `[6, 6, 6, 6, 6, 6, 6, 6]` (`72` bytes/microframe), with `47` or `49` nudging one microframe by ±1 frame to stay phase-locked to the console's crystal.
+
+### 6.4 USB 1.1 Full-Speed Clocking (`fn_80004c040`)
+
+There is no feedback endpoint at Full-Speed. The frame count of each received Isochronous IN packet (`length / 6`) is replayed as the frame count of one Isochronous OUT packet, accepted within `[base - 2, base + 2]` with `base = sample_rate / 1000`; anything else is replaced by the nominal pattern.
 
 ---
 
@@ -455,16 +463,19 @@ sequenceDiagram
     end
 
     Note over Host,IF1: Stream Start / Sample Rate Change
-    Host->>EP0: GET 0x49 -> sel; SET 0x49 (wValue = sel | 0x30 [DMA IN + 16-slot])
     Host->>EP0: UAC1 SET_CUR (0x22, 0x01, 0x0100, wIndex=EP_IN, 3B Hz)
     Host->>EP0: UAC1 SET_CUR (0x22, 0x01, 0x0100, wIndex=EP_OUT, 3B Hz)
+    Host->>EP0: GET 0x49 -> sel; SET 0x49 (wValue = sel | 0x30 [DMA IN + 16-slot])
     Host->>IF1: Reset Bulk IN pipe (CLEAR_FEATURE ENDPOINT_HALT)
     Host->>IF1: Submit 4 x Bulk IN URBs (num_blocks * 512 B)
-    Host->>IF1: Submit 9 x Isochronous IN Feedback URBs (5 pkts x 4 B)
+    Host->>IF1: Submit 9 x Isochronous IN Feedback URBs (5 pkts, 3 B each)
     Host->>IF0: Submit 2..4 x Isochronous OUT URBs (8..40 uframes, S24_3LE)
     Host->>IF0: Submit 5 x 9-byte MIDI IN URBs (M4_M4_C1)
     Note over Host,IF0: MIDI OUT submits 9-byte M4_M4_C1 packets on demand (paced)
 ```
+
+> [!IMPORTANT]
+> **Order:** every `SET_CUR` is sent *before* the capture engine is armed. `fn_800039c50` sets both rates, then `fn_8000244d0` sets the IN rate once more (`fn_80002b7f0`), arms the engine (`fn_80002b6e0` → `fn_800022f40`), resets the bulk pipe and submits the bulk URBs. The Linux US-144MKII driver uses the same order.
 
 ### 9.2 Suspend, Teardown & Recovery State Machine
 
@@ -473,7 +484,7 @@ stateDiagram-v2
     [*] --> Detached
     Detached --> Configured: USB Probe + SET_CONFIG + 50ms + SET_INTERFACE
     Configured --> Idle: Init Clock (0x49 |= 0x02) + 40ms
-    Idle --> Streaming: Arm DMA IN (0x49 |= 0x30) + SETFREQ IN/OUT + Submit URBs
+    Idle --> Streaming: SETFREQ IN/OUT + Arm DMA IN (0x49 |= 0x30) + Submit URBs
     Streaming --> Suspended: EP0 Needed (Cancel URBs + 100ms + Drain + 50ms)
     Suspended --> Streaming: EP0 Complete -> Re-send SETFREQ + Resubmit URBs
     Streaming --> Idle: Stop Audio & MIDI URBs + Drain

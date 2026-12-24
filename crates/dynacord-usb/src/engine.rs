@@ -8,7 +8,7 @@
 //! - Dual-Port MIDI (`M4_M4_C1` 9-byte packets <-> `MidiByteRing` x 2 ports, RX & TX)
 
 use std::io;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -18,7 +18,8 @@ use dynacord_proto::dma_i2s::{
     FRAMES_PER_512B_BLOCK,
 };
 use dynacord_proto::feedback::{
-    FeedbackStats, FeedbackTracker, FEEDBACK_PACKETS_PER_URB, FEEDBACK_URB_COUNT,
+    FeedbackStats, FeedbackTracker, FEEDBACK_PACKETS_PER_URB, FEEDBACK_PACKET_BYTES,
+    FEEDBACK_URB_COUNT,
 };
 use dynacord_proto::midi::{decode_m4_m4_c1, MidiOutPacer, MIDI_IN_URB_COUNT, MIDI_PACKET_SIZE};
 use dynacord_proto::pcm24::{
@@ -26,6 +27,7 @@ use dynacord_proto::pcm24::{
 };
 use dynacord_proto::{BusSpeed, LatencyPreset, SampleRate};
 
+use crate::priority::{request_for_current_thread, PriorityMode};
 use crate::ringbuf::{AudioRing, MidiByteRing};
 use crate::usbdevfs::{
     cancel_and_drain_urblist, poll_usb, reap_urb_nonblocking, try_enable_realtime_priority,
@@ -45,24 +47,56 @@ pub struct StreamQueues {
     pub midi_out: [MidiByteRing; 2],
     /// Live streaming telemetry counters.
     pub stats: StreamStatsAtomic,
+    /// Frames the backend wants queued before playback starts (0 = start immediately).
+    pub playback_prefill: AtomicUsize,
+    /// `true` while the USB side is consuming `playback_audio`; cleared when it runs dry.
+    pub playback_running: AtomicBool,
+    /// [`StreamQueues::now_ns`] timestamps of the last USB pull / push, used by the backend to
+    /// interpolate ring levels between the coarse per-URB steps.
+    pub playback_pop_ns: AtomicU64,
+    pub capture_push_ns: AtomicU64,
+    /// Nominal audio frames moved per URB in the running session.
+    pub urb_frames: AtomicUsize,
+    /// Set by a backend that lost its connection (e.g. PipeWire was restarted).
+    pub backend_failed: AtomicBool,
+    epoch: Instant,
 }
 
 impl StreamQueues {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
-            // 8192 frames = ~85 ms at 96 kHz, ~170 ms at 48 kHz
-            capture_audio: AudioRing::with_capacity(8192),
-            playback_audio: AudioRing::with_capacity(8192),
+            // Large enough for PipeWire's biggest quantum (8192) at 96 kHz. This is capacity, not
+            // latency: the backend regulates the actual fill level.
+            capture_audio: AudioRing::with_capacity(32768),
+            playback_audio: AudioRing::with_capacity(32768),
             midi_in: [
-                MidiByteRing::with_capacity(4096),
-                MidiByteRing::with_capacity(4096),
+                MidiByteRing::with_capacity(65536),
+                MidiByteRing::with_capacity(65536),
             ],
             midi_out: [
-                MidiByteRing::with_capacity(4096),
-                MidiByteRing::with_capacity(4096),
+                MidiByteRing::with_capacity(65536),
+                MidiByteRing::with_capacity(65536),
             ],
             stats: StreamStatsAtomic::default(),
+            playback_prefill: AtomicUsize::new(0),
+            playback_running: AtomicBool::new(false),
+            playback_pop_ns: AtomicU64::new(0),
+            capture_push_ns: AtomicU64::new(0),
+            urb_frames: AtomicUsize::new(0),
+            backend_failed: AtomicBool::new(false),
+            epoch: Instant::now(),
         })
+    }
+
+    /// Monotonic nanoseconds since these queues were created.
+    pub fn now_ns(&self) -> u64 {
+        self.epoch.elapsed().as_nanos() as u64
+    }
+
+    fn reset_for_session(&self, urb_frames: usize) {
+        self.urb_frames.store(urb_frames, Ordering::Release);
+        self.playback_pop_ns.store(self.now_ns(), Ordering::Release);
+        self.capture_push_ns.store(self.now_ns(), Ordering::Release);
     }
 }
 
@@ -80,7 +114,18 @@ pub struct StreamStatsAtomic {
     pub midi_in_bytes_p1: AtomicU64,
     pub midi_in_bytes_p2: AtomicU64,
     pub midi_out_packets: AtomicU64,
+    /// Times the audio backend had to refill its cushion (each one is an audible gap, except the
+    /// first and those caused by applications pausing).
+    pub playback_rebuffers: AtomicU64,
+    pub capture_rebuffers: AtomicU64,
+    /// Times the USB playback queue ran dry because this program was not scheduled in time.
+    pub dropouts: AtomicU64,
+    /// Measured console clock offset against the audio server, in ppm (`i64` bits).
+    pub capture_ppm: AtomicU64,
 }
+
+/// USB audio queued in each direction when realtime priority is not available.
+const NON_REALTIME_QUEUE_MS: usize = 24;
 
 /// Configuration for a streaming session.
 #[derive(Debug, Clone, Copy)]
@@ -89,6 +134,10 @@ pub struct EngineConfig {
     pub preset: LatencyPreset,
     pub enable_midi: bool,
     pub realtime_priority: Option<i32>,
+    /// Whether to ask the user for realtime priority when the system does not grant it.
+    pub priority_mode: PriorityMode,
+    /// USB queue length in ms; `None` = automatic.
+    pub buffer_ms: Option<u32>,
 }
 
 impl Default for EngineConfig {
@@ -98,6 +147,8 @@ impl Default for EngineConfig {
             preset: LatencyPreset::Normal,
             enable_midi: true,
             realtime_priority: Some(70),
+            priority_mode: PriorityMode::Never,
+            buffer_ms: None,
         }
     }
 }
@@ -139,36 +190,51 @@ pub fn run_usb_streaming_session(
         ));
     }
 
-    if let Some(prio) = cfg.realtime_priority {
-        let _ = try_enable_realtime_priority(prio);
-    }
+    let realtime = cfg
+        .realtime_priority
+        .is_some_and(try_enable_realtime_priority);
 
     // 1. Configure & claim interfaces, activate alt settings
     dev.configure_and_claim_all()?;
 
-    // 2. Initialize internal clock (Bit 1 of 0x49 + 40 ms settle)
-    let _sel_clk = dev.init_internal_clock()?;
-
-    // 3. Arm USB 2.0 Bulk/DMA Audio IN engine (Bits 4 & 5 of 0x49)
-    if speed == BusSpeed::HighSpeed {
-        let _sel_dma = dev.arm_dma_audio_in(speed.channels())?;
-    }
-
-    // 4. Set UAC1 endpoint sample rate on BOTH Audio IN and Audio OUT endpoints
-    dev.set_sample_rate(cfg.sample_rate)?;
-
-    // 5. Reset Bulk IN pipe before first URB submission (USB::resetPipe)
-    if speed == BusSpeed::HighSpeed {
-        let _ = dev.clear_halt(dev.endpoints.audio_in.address);
-    }
+    // 2. Internal clock, sample rate, capture arming and pipe reset in Windows driver order
+    dev.prepare_streaming(cfg.sample_rate)?;
 
     let fd = dev.raw_fd();
     let eps = dev.endpoints;
     let hb_ms = cfg.preset.heartbeat_ms();
-    let out_urb_count = cfg.preset.out_urb_count();
+    // Without realtime priority other programs can delay this thread by many milliseconds, so keep
+    // enough transfers queued in the kernel to ride that out. Plain desktops must work as they are.
+    let queue_ms = match cfg.buffer_ms {
+        Some(ms) => ms as usize,
+        None if realtime => 0,
+        None => NON_REALTIME_QUEUE_MS,
+    };
+    let min_urbs = queue_ms.div_ceil(hb_ms as usize);
+    let out_urb_count = match cfg.buffer_ms {
+        Some(_) => min_urbs.max(2),
+        None => cfg.preset.out_urb_count().max(min_urbs),
+    };
+    let in_urb_count = BULK_IN_URB_COUNT.max(min_urbs);
     let out_pkts_per_urb = speed.packets_per_out_urb(hb_ms);
     let out_bpf = speed.out_bytes_per_frame();
-    let out_ep_max_pkt = eps.audio_out.total_max_packet_bytes().max(out_bpf * 16);
+    // Never exceed the endpoint's real wMaxPacketSize: the kernel rejects the whole URB with
+    // EMSGSIZE if a single isochronous packet is larger.
+    let out_ep_max_pkt = eps.audio_out.total_max_packet_bytes();
+    let out_max_frames_per_pkt = out_ep_max_pkt / out_bpf;
+    let nominal_ms = cfg.sample_rate.as_u32() as usize / 1000 + 1;
+    let needed_per_pkt = match speed {
+        BusSpeed::HighSpeed => nominal_ms / 8 + 1,
+        BusSpeed::FullSpeed => nominal_ms,
+    };
+    if out_max_frames_per_pkt < needed_per_pkt {
+        eprintln!(
+            "[dynacord-usb] Warning: OUT endpoint 0x{:02x} accepts only {out_ep_max_pkt} bytes per packet; {} Hz needs {}",
+            eps.audio_out.address,
+            cfg.sample_rate.as_u32(),
+            needed_per_pkt * out_bpf
+        );
+    }
 
     // Feedback tracker
     let fb_interval = eps.feedback_in.map(|ep| ep.interval).unwrap_or(4);
@@ -182,13 +248,13 @@ pub fn run_usb_streaming_session(
             (bytes, 0usize, 0usize)
         }
         BusSpeed::FullSpeed => {
-            let pkt = eps.audio_in.total_max_packet_bytes().max(300);
+            let pkt = eps.audio_in.total_max_packet_bytes();
             let pkts = hb_ms as usize;
             (pkt * pkts, pkt, pkts)
         }
     };
 
-    let mut audio_in_urbs: Vec<AsyncUrb> = (0..BULK_IN_URB_COUNT)
+    let mut audio_in_urbs: Vec<AsyncUrb> = (0..in_urb_count)
         .map(|i| match speed {
             BusSpeed::HighSpeed => AsyncUrb::new(
                 UrbKind::AudioIn,
@@ -226,8 +292,8 @@ pub fn run_usb_streaming_session(
     // Allocate Isochronous IN Feedback URB pool (USB 2.0 HS only)
     let fb_slot_bytes = eps
         .feedback_in
-        .map(|ep| (ep.max_packet_bytes() as usize).max(4))
-        .unwrap_or(4);
+        .map(|ep| ep.total_max_packet_bytes())
+        .unwrap_or(FEEDBACK_PACKET_BYTES);
     let mut feedback_urbs: Vec<AsyncUrb> = if let Some(fb_ep) = eps.feedback_in {
         (0..FEEDBACK_URB_COUNT)
             .map(|i| {
@@ -293,10 +359,12 @@ pub fn run_usb_streaming_session(
     // Scratch buffers (allocated once outside the RT loop!)
     let max_decode_frames = (bulk_in_urb_bytes / DMA_BLOCK_BYTES + 2) * FRAMES_PER_512B_BLOCK + 512;
     let mut decode_scratch = vec![[0i32; 4]; max_decode_frames];
-    let max_out_frames_per_pkt = (out_ep_max_pkt / out_bpf).max(16);
-    let mut encode_scratch = vec![[0i32; 4]; max_out_frames_per_pkt];
+    let mut encode_scratch = vec![[0i32; 4]; out_max_frames_per_pkt];
     let mut bulk_residual = [0u8; DMA_BLOCK_BYTES];
     let mut bulk_residual_len = 0usize;
+
+    let urb_nominal_frames = cfg.sample_rate.as_u32() as usize * hb_ms as usize / 1000;
+    queues.reset_for_session(urb_nominal_frames);
 
     // Helper closures for submitting each URB type
     let submit_audio_in = |urb: &mut AsyncUrb| -> io::Result<()> {
@@ -334,6 +402,7 @@ pub fn run_usb_streaming_session(
         )
     };
 
+    let mut last_bad_feedback = [0u8; 4];
     let mut total_playback_frames: u64 = 0;
     let mut total_capture_frames: u64 = 0;
     let mut capture_urb_errors: u64 = 0;
@@ -347,14 +416,27 @@ pub fn run_usb_streaming_session(
                                      pb_counter: &mut u64|
      -> io::Result<()> {
         let mut byte_off = 0usize;
-        for pkt_idx in 0..out_pkts_per_urb {
-            let mut frames = fb.next_out_packet_frames() as usize;
-            let max_fit = (out_ep_max_pkt / out_bpf).min(scratch.len());
-            if frames > max_fit {
-                frames = max_fit;
+        // Hold back playback until the backend's cushion is filled. Without it every bit of clock
+        // drift or scheduling jitter would immediately be audible.
+        if !queues.playback_running.load(Ordering::Acquire) {
+            let need = queues
+                .playback_prefill
+                .load(Ordering::Acquire)
+                .max(urb_nominal_frames);
+            if queues.playback_audio.available_read() >= need {
+                queues.playback_running.store(true, Ordering::Release);
             }
-            let popped = queues.playback_audio.pop_slice(&mut scratch[..frames]);
-            // Zero-fill any underrun frames cleanly
+        }
+        for pkt_idx in 0..out_pkts_per_urb {
+            let frames = (fb.next_out_packet_frames() as usize).min(scratch.len());
+            let mut popped = 0usize;
+            if queues.playback_running.load(Ordering::Relaxed) {
+                popped = queues.playback_audio.pop_slice(&mut scratch[..frames]);
+                if popped < frames {
+                    // Ran dry: refill the cushion once instead of crackling on every packet.
+                    queues.playback_running.store(false, Ordering::Release);
+                }
+            }
             for f in &mut scratch[popped..frames] {
                 *f = [0, 0, 0, 0];
             }
@@ -371,6 +453,9 @@ pub fn run_usb_streaming_session(
             byte_off += written;
             *pb_counter += frames as u64;
         }
+        queues
+            .playback_pop_ns
+            .store(queues.now_ns(), Ordering::Release);
         queues
             .stats
             .playback_frames
@@ -437,11 +522,50 @@ pub fn run_usb_streaming_session(
     // -----------------------------------------------------------------------
     let mut disconnected = false;
     let mut consecutive_fatal_errors = 0u32;
+    // Consecutive failed capture URBs. Tracked separately because healthy playback completions
+    // must not hide a dead capture pipe.
+    let mut capture_error_streak = 0u32;
+    let mut midi_in_error_streak = 0u32;
+    let mut fatal_error: Option<io::Error> = None;
+    let started = Instant::now();
+    let mut health_checked = false;
+
+    if !realtime && cfg.priority_mode == PriorityMode::Always {
+        request_for_current_thread(
+            cfg.realtime_priority.unwrap_or(70),
+            "Realtime priority wanted",
+        );
+    }
+    let mut dropouts = 0u32;
 
     while !stop_flag.load(Ordering::Relaxed) {
-        // Kick off MIDI OUT if idle and either TX queue has data (paced >= 1 ms/packet)
+        if queues.backend_failed.load(Ordering::Acquire) {
+            fatal_error = Some(io::Error::other("audio backend connection lost"));
+            break;
+        }
+        if !health_checked && started.elapsed() >= Duration::from_secs(2) {
+            health_checked = true;
+            if total_capture_frames == 0 {
+                eprintln!(
+                    "[dynacord-usb] Warning: no capture data received from the device after 2 s"
+                );
+            }
+            if speed == BusSpeed::HighSpeed && feedback.stats.valid_packets == 0 {
+                eprintln!(
+                    "[dynacord-usb] Warning: no valid clock feedback after 2 s ({} invalid packets, last raw bytes {:02x?}); playback runs on the nominal clock",
+                    feedback.stats.invalid_packets, last_bad_feedback
+                );
+            }
+        }
+
+        // Kick off MIDI OUT if idle and either TX queue has data (paced to 1 packet per ms, the
+        // rate the 3.121 bytes/packet budget table is made for)
+        let mut poll_timeout = Duration::from_millis(2);
         if let Some(m_out_urb) = midi_out_urbs.get_mut(0) {
-            if !m_out_urb.in_flight && Instant::now() >= next_midi_tx_allowed {
+            let now = Instant::now();
+            if !m_out_urb.in_flight && now < next_midi_tx_allowed {
+                poll_timeout = poll_timeout.min(next_midi_tx_allowed - now);
+            } else if !m_out_urb.in_flight {
                 if let Some(pkt) = midi_pacer.build_packet(
                     || queues.midi_out[0].pop_one(),
                     || queues.midi_out[1].pop_one(),
@@ -454,14 +578,16 @@ pub fn run_usb_streaming_session(
                             .stats
                             .midi_out_packets
                             .store(midi_out_packets, Ordering::Relaxed);
-                        next_midi_tx_allowed = Instant::now() + Duration::from_millis(1);
+                        // Advance on a fixed grid so wake-up latency does not add up.
+                        next_midi_tx_allowed =
+                            (next_midi_tx_allowed + Duration::from_millis(1)).max(now);
                     }
                 }
             }
         }
 
         // Wait up to 2 ms for any URB completion (keeps MIDI OUT responsive even if audio pauses)
-        let revents = match poll_usb(fd, 2) {
+        let revents = match poll_usb(fd, poll_timeout) {
             Ok(r) => r,
             Err(e) => {
                 if e.raw_os_error() == Some(libc::ENODEV) {
@@ -478,6 +604,7 @@ pub fn run_usb_streaming_session(
         }
 
         // Reap all currently completed URBs
+        let mut out_completed = 0usize;
         loop {
             let reaped = match reap_urb_nonblocking(fd) {
                 Ok(Some(item)) => item,
@@ -503,7 +630,13 @@ pub fn run_usb_streaming_session(
                                 let stride = d.length as usize;
                                 let actual = (d.actual_length as usize).min(stride);
                                 if d.status == 0 && actual > 0 && off + actual <= urb.buffer.len() {
+                                    let bad_before = feedback.stats.invalid_packets;
                                     feedback.ingest_packet(&urb.buffer[off..off + actual]);
+                                    if feedback.stats.invalid_packets != bad_before {
+                                        let n = actual.min(last_bad_feedback.len());
+                                        last_bad_feedback[..n]
+                                            .copy_from_slice(&urb.buffer[off..off + n]);
+                                    }
                                 } else {
                                     feedback.mark_missed_packet();
                                 }
@@ -527,10 +660,14 @@ pub fn run_usb_streaming_session(
                                 .store(feedback.stats.last_frames_per_ms as u64, Ordering::Relaxed);
                         }
                         if let Err(e) = submit_feedback(urb) {
+                            // A URB that cannot be resubmitted is lost for good, so restart the
+                            // session rather than running on with a shrinking pool.
                             if e.raw_os_error() == Some(libc::ENODEV) {
                                 disconnected = true;
-                                break;
+                            } else {
+                                fatal_error = Some(e);
                             }
+                            break;
                         }
                     }
                 }
@@ -541,6 +678,7 @@ pub fn run_usb_streaming_session(
                         let st = urb.urb_ref().status;
                         if st == 0 {
                             consecutive_fatal_errors = 0;
+                            capture_error_streak = 0;
                             match speed {
                                 BusSpeed::HighSpeed => {
                                     let actual = (urb.urb_ref().actual_length.max(0) as usize)
@@ -590,6 +728,11 @@ pub fn run_usb_streaming_session(
                                         let d = urb.iso_descs()[p];
                                         let stride = d.length as usize;
                                         let actual = (d.actual_length as usize).min(stride);
+                                        // USB 1.1 has no feedback endpoint: the capture packet
+                                        // sizes are the clock reference for playback.
+                                        feedback.ingest_capture_packet(
+                                            (d.status == 0).then_some(actual / 6),
+                                        );
                                         if d.status == 0
                                             && actual >= 6
                                             && off + actual <= urb.buffer.len()
@@ -606,6 +749,9 @@ pub fn run_usb_streaming_session(
                                 }
                             }
                             queues
+                                .capture_push_ns
+                                .store(queues.now_ns(), Ordering::Release);
+                            queues
                                 .stats
                                 .capture_frames
                                 .store(total_capture_frames, Ordering::Relaxed);
@@ -619,14 +765,18 @@ pub fn run_usb_streaming_session(
                                 disconnected = true;
                                 break;
                             }
-                            consecutive_fatal_errors += 1;
+                            capture_error_streak += 1;
                         }
 
                         if let Err(e) = submit_audio_in(urb) {
+                            // A URB that cannot be resubmitted is lost for good, so restart the
+                            // session rather than running on with a shrinking pool.
                             if e.raw_os_error() == Some(libc::ENODEV) {
                                 disconnected = true;
-                                break;
+                            } else {
+                                fatal_error = Some(e);
                             }
+                            break;
                         }
                     }
                 }
@@ -634,6 +784,7 @@ pub fn run_usb_streaming_session(
                 UrbKind::AudioOut => {
                     if let Some(urb) = audio_out_urbs.get_mut(idx) {
                         urb.in_flight = false;
+                        out_completed += 1;
                         let st = urb.urb_ref().status;
                         if st != 0 {
                             playback_urb_errors += 1;
@@ -654,10 +805,14 @@ pub fn run_usb_streaming_session(
                             &mut encode_scratch,
                             &mut total_playback_frames,
                         ) {
+                            // A URB that cannot be resubmitted is lost for good, so restart the
+                            // session rather than running on with a shrinking pool.
                             if e.raw_os_error() == Some(libc::ENODEV) {
                                 disconnected = true;
-                                break;
+                            } else {
+                                fatal_error = Some(e);
                             }
+                            break;
                         }
                     }
                 }
@@ -689,15 +844,30 @@ pub fn run_usb_streaming_session(
                                         .store(midi_in_bytes[1], Ordering::Relaxed);
                                 }
                             }
+                            midi_in_error_streak = 0;
                         } else if st == -libc::ENODEV || st == -libc::ESHUTDOWN {
                             disconnected = true;
                             break;
+                        } else {
+                            // A halted MIDI pipe fails instantly on every resubmit; do not let it
+                            // spin and starve audio.
+                            midi_in_error_streak += 1;
+                            if midi_in_error_streak >= 32 {
+                                if midi_in_error_streak == 32 {
+                                    eprintln!("[dynacord-usb] Warning: MIDI IN keeps failing (status {st}); disabling it, audio continues");
+                                }
+                                continue;
+                            }
                         }
                         if let Err(e) = urb.submit(fd, midi_in_buf_len, 0) {
+                            // A URB that cannot be resubmitted is lost for good, so restart the
+                            // session rather than running on with a shrinking pool.
                             if e.raw_os_error() == Some(libc::ENODEV) {
                                 disconnected = true;
-                                break;
+                            } else {
+                                fatal_error = Some(e);
                             }
+                            break;
                         }
                     }
                 }
@@ -712,7 +882,22 @@ pub fn run_usb_streaming_session(
             }
         }
 
-        if disconnected || consecutive_fatal_errors > 64 {
+        if disconnected || fatal_error.is_some() {
+            break;
+        }
+        // Every queued playback transfer finished before we woke up: the console ran dry.
+        if out_completed >= out_urb_count {
+            dropouts += 1;
+            queues.stats.dropouts.fetch_add(1, Ordering::Relaxed);
+            if dropouts == 3 && !realtime && cfg.priority_mode == PriorityMode::Ask {
+                request_for_current_thread(
+                    cfg.realtime_priority.unwrap_or(70),
+                    "The computer is too busy and audio dropped out",
+                );
+            }
+        }
+        if consecutive_fatal_errors > 64 || capture_error_streak > 64 {
+            fatal_error = Some(io::Error::other("too many consecutive USB transfer errors"));
             break;
         }
     }
@@ -731,6 +916,9 @@ pub fn run_usb_streaming_session(
     );
     if !disconnected {
         dev.set_idle_alt_settings();
+    }
+    if let Some(e) = fatal_error {
+        return Err(e);
     }
 
     Ok(SessionSummary {

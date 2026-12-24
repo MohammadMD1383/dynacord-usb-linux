@@ -9,7 +9,7 @@ Clean-room reverse engineering and open-source Linux userspace driver (in **Rust
 > **Why is a dedicated driver needed?**  
 > Although the Dynacord PowerMate 3 / CMS 3 interface uses UAC1 sample-rate requests, it is built on a proprietary Ploytec GmbH (`usb-audio.de`) USB 2.0 protocol that Linux's generic `snd-usb-audio` cannot drive in 4×4 High-Speed mode:
 > - **Audio IN (USB 2.0):** Bulk IN transport carrying zero-header 512-byte blocks of **bit-transposed I2S** captures (4 channels, 24-bit), armed via vendor EP0 request `bRequest = 0x49` (`PTAJRQ_INPUT_SELECT_REQ`).
-> - **Audio OUT (USB 2.0):** Isochronous OUT (`S24_3LE`, 4 channels) synchronized by a **proprietary Ploytec 4-byte Isochronous IN feedback pipe** (direct integer frame counts + previous-frame error recovery, not UAC1 10.14 / UAC2 16.16).
+> - **Audio OUT (USB 2.0):** Isochronous OUT (`S24_3LE`, 4 channels) synchronized by a **proprietary Ploytec 3-byte Isochronous IN feedback pipe** (direct integer frame counts + previous-frame error recovery, not UAC1 10.14 / UAC2 16.16).
 > - **Dual-Port MIDI (`M4_M4_C1`):** Fixed 9-byte packets (`4 B Port 1 + 4 B Port 2 + 1 B C-Port`, padded with `0xFD`) with host-side UART baud pacing (`3.1211 B/packet`) multiplexing **`DYNACORD USB-MIDI`** and **`DYNACORD SystemCtrl`**.
 
 ---
@@ -103,6 +103,7 @@ This verifies USB speed (`HighSpeed` 480 Mbps vs `FullSpeed` 12 Mbps), dumps eve
 ```bash
 dynacord-usb test-tone --rate 48000 --preset normal --seconds 8 --wav dynacord-capture.wav
 ```
+- **Turn the USB channel faders and master down first**: this plays real tones into the console.
 - Sends distinct sine tones directly to **`USB 1` (440 Hz)**, **`USB 2` (550 Hz)**, **`USB 3` (660 Hz)**, and **`USB 4` (880 Hz)** at `-12 dBFS`.
 - Simultaneously captures **`MAS-L / MON 1`**, **`MAS-R / MON 2`**, **`AUX 1`**, and **`AUX 2`** to `dynacord-capture.wav` while printing live 1-second feedback lock stats and peak dBFS meters.
 - Also try `--rate 44100`, `--rate 88200`, and `--rate 96000` (USB 2.0 only) and `--preset highspeed` (1 ms) / `--preset relaxed` (5 ms).
@@ -121,7 +122,24 @@ dynacord-usb run --rate 48000 --preset normal
 You should immediately see:
 - **PipeWire Audio Output:** `Dynacord PowerMate / CMS (USB 1-4)` (4 channels)
 - **PipeWire Audio Input:** `Dynacord PowerMate / CMS (MAS-L/R, AUX 1-2)` (4 channels)
+- PipeWire port names are `AUX0..AUX3`, in console order (stereo applications use the first pair):
+
+  | Port | Playback | Capture |
+  | :--- | :--- | :--- |
+  | `AUX0` / `AUX1` | `USB 1` / `USB 2` | `MAS-L / MON 1` / `MAS-R / MON 2` |
+  | `AUX2` / `AUX3` | `USB 3` / `USB 4` | `AUX 1` / `AUX 2` |
 - **ALSA Sequencer MIDI (`aconnect -l`):** `Dynacord USB-MIDI` with ports `DYNACORD USB-MIDI` and `DYNACORD SystemCtrl`
+
+The console runs on its own crystal. The driver measures the offset and lets PipeWire's resampler follow it, so playback and capture stay click-free; when it stops it prints the measured offset and the number of rebuffers (gaps).
+
+**Settings:** like the Windows control panel, settings are saved and used by every command and the background service:
+```bash
+dynacord-usb config                     # show
+dynacord-usb config --preset relaxed    # change and save
+```
+Available: `--rate`, `--preset`, `--quantum`, `--buffer <ms|auto>` and `--priority <ask|always|never>`. Options given to `run` apply to that run only.
+
+**Busy computers:** no extra packages or realtime permissions are needed; without them the driver queues more audio (24 ms). If the computer is still too busy and audio really drops out, it asks for your password once (`pkexec`) to raise its own priority until it stops. Use `--priority never` to turn that off.
 
 To enable automatic background startup on login:
 ```bash
@@ -160,7 +178,7 @@ Latency presets (`--preset`) match the official Control Panel (`CPLDynacordUSB.e
 │   └── uninstall.sh                             # Clean uninstaller
 ├── docs/
 │   └── dynacord_usb_audio_technical_paper.md    # Complete reverse-engineering technical specification
-├── analysis/                                    # Disassembly helper, decoded ASM, string dumps
+├── analysis/                                    # Disassembly helper, golden-vector emulator, decoded ASM, string dumps
 └── vendor/                                      # Extracted reference Windows driver v2.9.95.2 & PDF
 ```
 

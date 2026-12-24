@@ -2,10 +2,14 @@
 //! PipeWire `Audio/Source` (Capture) and `Audio/Sink` (Playback) nodes.
 
 use std::io;
+#[cfg(feature = "pipewire")]
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use dynacord_proto::{BusSpeed, SampleRate};
 
+#[cfg(feature = "pipewire")]
+use crate::clockmatch::{cushion_frames, Capture, Playback};
 use crate::engine::StreamQueues;
 
 #[cfg(feature = "pipewire")]
@@ -18,9 +22,10 @@ mod ffi {
     }
 
     pub type CaptureCb =
-        extern "C" fn(userdata: *mut c_void, dst: *mut i32, frames: usize, channels: u32) -> usize;
+        extern "C" fn(userdata: *mut c_void, dst: *mut i32, frames: usize, channels: u32) -> f64;
     pub type PlaybackCb =
-        extern "C" fn(userdata: *mut c_void, src: *const i32, frames: usize, channels: u32);
+        extern "C" fn(userdata: *mut c_void, src: *const i32, frames: usize, channels: u32) -> f64;
+    pub type LostCb = extern "C" fn(userdata: *mut c_void);
 
     extern "C" {
         pub fn dynacord_pw_start(
@@ -29,6 +34,7 @@ mod ffi {
             quantum_frames: u32,
             capture_cb: CaptureCb,
             playback_cb: PlaybackCb,
+            lost_cb: LostCb,
             userdata: *mut c_void,
             err_buf: *mut c_char,
             err_buf_len: usize,
@@ -38,11 +44,21 @@ mod ffi {
     }
 }
 
+/// Shared with the two process callbacks. PipeWire may run them on different data threads, so each
+/// direction's controller is only ever touched by its own callback.
 #[cfg(feature = "pipewire")]
 struct CallbackState {
     queues: Arc<StreamQueues>,
-    /// Target drift watermark: keep ring latency bounded without cutting live audio.
-    max_ring_frames: usize,
+    sample_rate: u32,
+    capture: std::cell::UnsafeCell<Capture>,
+    playback: std::cell::UnsafeCell<Playback>,
+}
+
+#[cfg(feature = "pipewire")]
+extern "C" fn on_pw_lost(userdata: *mut std::ffi::c_void) {
+    if let Some(state) = unsafe { (userdata as *const CallbackState).as_ref() } {
+        state.queues.backend_failed.store(true, Ordering::Release);
+    }
 }
 
 #[cfg(feature = "pipewire")]
@@ -51,48 +67,47 @@ extern "C" fn on_pw_capture(
     dst: *mut i32,
     frames: usize,
     channels: u32,
-) -> usize {
+) -> f64 {
     if userdata.is_null() || dst.is_null() || frames == 0 {
-        return 0;
+        return 1.0;
     }
     let state = unsafe { &*(userdata as *const CallbackState) };
+    let q = &state.queues;
     let ch = channels as usize;
     let out = unsafe { std::slice::from_raw_parts_mut(dst, frames * ch) };
 
-    // Bound capture backlog so latency stays low if PipeWire started reading late
-    let avail = state.queues.capture_audio.available_read();
-    if avail > state.max_ring_frames {
-        let drop_n = avail - (state.max_ring_frames / 2);
-        state.queues.capture_audio.skip_consumer(drop_n);
+    // Safety: only this callback accesses `capture`.
+    let step = unsafe { &mut *state.capture.get() }.step(
+        q.capture_audio.available_read(),
+        frames,
+        state.sample_rate,
+        q.urb_frames.load(Ordering::Acquire),
+        q.now_ns()
+            .saturating_sub(q.capture_push_ns.load(Ordering::Acquire)),
+    );
+    q.capture_audio.skip_consumer(step.skip_frames);
+    if step.take_frames < frames {
+        q.stats.capture_rebuffers.fetch_add(1, Ordering::Relaxed);
     }
+    q.stats
+        .capture_ppm
+        .store(((step.speed - 1.0) * 1e6) as i64 as u64, Ordering::Relaxed);
 
-    // Fast path for 4-channel USB 2.0 (zero extra scratch allocation!)
-    if ch == 4 {
-        let dst_frames = unsafe { std::slice::from_raw_parts_mut(dst as *mut [i32; 4], frames) };
-        let popped = state.queues.capture_audio.pop_slice(dst_frames);
-        for f in &mut dst_frames[popped..frames] {
-            *f = [0, 0, 0, 0];
+    let mut chunk = [[0i32; 4]; 64];
+    let mut done = 0usize;
+    while done < step.take_frames {
+        let n = (step.take_frames - done).min(chunk.len());
+        let got = q.capture_audio.pop_slice(&mut chunk[..n]);
+        for (i, f) in chunk[..got].iter().enumerate() {
+            out[(done + i) * ch..][..ch].copy_from_slice(&f[..ch]);
         }
-        return frames;
-    }
-
-    // 2-channel USB 1.1 path
-    let mut written = 0usize;
-    for i in 0..frames {
-        let mut tmp = [[0i32; 4]; 1];
-        if state.queues.capture_audio.pop_slice(&mut tmp) == 1 {
-            out[i * ch] = tmp[0][0];
-            if ch >= 2 {
-                out[i * ch + 1] = tmp[0][1];
-            }
-            written += 1;
-        } else {
-            for c in 0..ch {
-                out[i * ch + c] = 0;
-            }
+        done += got;
+        if got < n {
+            break;
         }
     }
-    written
+    out[done * ch..].fill(0);
+    step.speed
 }
 
 #[cfg(feature = "pipewire")]
@@ -101,25 +116,50 @@ extern "C" fn on_pw_playback(
     src: *const i32,
     frames: usize,
     channels: u32,
-) {
+) -> f64 {
     if userdata.is_null() || src.is_null() || frames == 0 {
-        return;
+        return 1.0;
     }
     let state = unsafe { &*(userdata as *const CallbackState) };
+    let q = &state.queues;
     let ch = channels as usize;
-
-    if ch == 4 {
-        let src_frames = unsafe { std::slice::from_raw_parts(src as *const [i32; 4], frames) };
-        state.queues.playback_audio.push_slice(src_frames);
-        return;
-    }
-
     let inp = unsafe { std::slice::from_raw_parts(src, frames * ch) };
-    for i in 0..frames {
-        let l = inp[i * ch];
-        let r = if ch >= 2 { inp[i * ch + 1] } else { 0 };
-        state.queues.playback_audio.push_one([l, r, 0, 0]);
+    let urb_frames = q.urb_frames.load(Ordering::Acquire);
+    q.playback_prefill.store(
+        cushion_frames(state.sample_rate, urb_frames),
+        Ordering::Release,
+    );
+
+    // Safety: only this callback accesses `playback`.
+    let step = unsafe { &mut *state.playback.get() }.step(
+        q.playback_running.load(Ordering::Acquire),
+        q.playback_audio.available_read(),
+        frames,
+        state.sample_rate,
+        urb_frames,
+        q.now_ns()
+            .saturating_sub(q.playback_pop_ns.load(Ordering::Acquire)),
+    );
+
+    if step.pad_frames > 0 {
+        q.stats.playback_rebuffers.fetch_add(1, Ordering::Relaxed);
     }
+
+    let mut chunk = [[0i32; 4]; 64];
+    let mut pad = step.pad_frames;
+    while pad > 0 {
+        let n = pad.min(chunk.len());
+        q.playback_audio.push_slice(&chunk[..n]);
+        pad -= n;
+    }
+    for block in inp.chunks(chunk.len() * ch) {
+        let n = block.len() / ch;
+        for (f, s) in chunk.iter_mut().zip(block.chunks_exact(ch)) {
+            f[..ch].copy_from_slice(s);
+        }
+        q.playback_audio.push_slice(&chunk[..n]);
+    }
+    step.speed
 }
 
 /// Active PipeWire audio bridge. Stops cleanly on `Drop`.
@@ -139,11 +179,11 @@ impl PipeWireBridge {
         queues: Arc<StreamQueues>,
     ) -> io::Result<Self> {
         let channels = speed.channels() as u32;
-        let max_ring_frames =
-            ((sample_rate.as_u32() as usize) / 25).max(quantum_frames as usize * 8);
         let mut state = Box::new(CallbackState {
             queues,
-            max_ring_frames,
+            sample_rate: sample_rate.as_u32(),
+            capture: Default::default(),
+            playback: Default::default(),
         });
         let state_ptr = (&mut *state as *mut CallbackState) as *mut std::ffi::c_void;
 
@@ -155,6 +195,7 @@ impl PipeWireBridge {
                 quantum_frames,
                 on_pw_capture,
                 on_pw_playback,
+                on_pw_lost,
                 state_ptr,
                 err_buf.as_mut_ptr(),
                 err_buf.len(),

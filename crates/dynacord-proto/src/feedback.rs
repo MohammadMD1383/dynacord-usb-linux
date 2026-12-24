@@ -1,13 +1,18 @@
 //! Proprietary Ploytec Isochronous IN feedback parser and 8-microframe OUT scheduler.
 //!
 //! Verified from `dyncrd_u.sys`:
-//! - Feedback URB setup (`fn_800037850`, `fn_800037a30`): 9 URBs in flight, 5 packets/URB, 4 bytes/packet.
+//! - Feedback URB setup (`fn_800037850`, `fn_80004cb80`): 9 URBs in flight, 5 packets/URB, each packet
+//!   requested at the full endpoint `wMaxPacketSize`. The device answers with **3 bytes**
+//!   (`fn_800053b70` counts any other length as an error; the in-tree Linux `snd-usb-us144mkii`
+//!   driver for the sibling Ploytec TASCAM US-144MKII also uses 3).
 //! - `bInterval == 4` (1 ms feedback on USB 2.0 HS, `fn_80004bcd0`):
 //!   - `pkt[0]` (`i8`): exact total audio frames for the current 1 ms interval, valid in `[base-2 ..= base+2]`.
 //!   - `pkt[1]` (`i8`): previous 1 ms interval's audio frame count (repairs missed/corrupt previous packet).
 //!   - `fn_80004ae40`: distributes that 1 ms frame count evenly across 8 microframes.
 //! - `bInterval != 4` (`fn_80004bb50`):
-//!   - `pkt[0]` (`i8`): direct single-packet audio frame count.
+//!   - `pkt[0]` (`i8`): direct single-packet audio frame count, valid in `[base-1 ..= base+1]`.
+//! - USB 1.1 Full-Speed (`fn_80004c040`): there is no feedback endpoint. The frame count of every
+//!   Isochronous IN packet is replayed as the frame count of one Isochronous OUT packet.
 
 use crate::{BusSpeed, SampleRate};
 
@@ -15,54 +20,59 @@ use crate::{BusSpeed, SampleRate};
 pub const FEEDBACK_URB_COUNT: usize = 9;
 /// Isochronous packets per feedback URB (`dyncrd_u.sys`).
 pub const FEEDBACK_PACKETS_PER_URB: usize = 5;
-/// Bytes per Isochronous feedback packet (`dyncrd_u.sys`).
-pub const FEEDBACK_PACKET_BYTES: usize = 4;
+/// Payload bytes the device returns per Isochronous feedback packet (`fn_800053b70`).
+pub const FEEDBACK_PACKET_BYTES: usize = 3;
 
 /// Capacity of the internal microframe schedule queue (must be power of 2).
 const QUEUE_CAP: usize = 256;
 const QUEUE_MASK: usize = QUEUE_CAP - 1;
 
 /// Spreads a 1 ms audio frame count `frames_per_ms` evenly across 8 × 125 µs high-speed
-/// microframes, matching `PGFramePatternObserver` (`fn_80004ae40`).
+/// microframes. Exact port of `fn_80004ae40` (`dyncrd_u.sys`): start from `base` in every slot,
+/// then repeatedly add/remove one frame every `8 / |diff|` slots until the sum matches.
 ///
-/// Examples:
-/// - `44` -> `[6, 5, 6, 5, 6, 5, 6, 5]` (sum = 44)
-/// - `45` -> `[6, 6, 5, 6, 5, 6, 5, 6]` (sum = 45)
-/// - `48` -> `[6, 6, 6, 6, 6, 6, 6, 6]` (sum = 48)
-/// - `88` -> `[11; 8]` (sum = 88)
-/// - `89` -> `[12, 11, 11, 11, 11, 11, 11, 11]` (sum = 89)
-/// - `96` -> `[12; 8]` (sum = 96)
-pub const fn distribute_8_microframes(frames_per_ms: u16) -> [u16; 8] {
-    let base = frames_per_ms / 8;
-    let rem = frames_per_ms % 8;
-    let mut out = [base; 8];
-    let mut acc: u16 = 0;
+/// Verified bit-exactly against the emulated Windows function (see `golden` test):
+/// - `44` -> `[6, 5, 6, 5, 6, 5, 6, 5]`
+/// - `45` -> `[6, 6, 5, 6, 5, 6, 5, 6]`
+/// - `47` -> `[5, 6, 6, 6, 6, 6, 6, 6]` (from `base = 6`)
+/// - `48` -> `[6, 6, 6, 6, 6, 6, 6, 6]`
+pub const fn distribute_8_microframes_from(base: u16, frames_per_ms: u16) -> [u16; 8] {
+    let target = frames_per_ms as i32;
+    let mut out = [base as i32; 8];
+    let mut sum = base as i32 * 8;
+    while sum != target {
+        let diff = target - sum;
+        let step = (8 / diff.unsigned_abs()) as usize;
+        if step == 0 {
+            // More than 8 frames away from `base`: move every slot by one and retry. (The Windows
+            // driver bails out here; its inputs are always within +/-2 so it never happens.)
+            let mut i = 0;
+            while i < 8 {
+                out[i] += diff.signum();
+                i += 1;
+            }
+            sum += 8 * diff.signum();
+            continue;
+        }
+        let mut i = 0;
+        while i < 8 {
+            out[i] += diff.signum();
+            sum += diff.signum();
+            i += step;
+        }
+    }
+    let mut res = [0u16; 8];
     let mut i = 0;
     while i < 8 {
-        acc += rem;
-        if acc >= 8 {
-            acc -= 8;
-            out[i] = base + 1;
-        }
+        res[i] = if out[i] > 0 { out[i] as u16 } else { 0 };
         i += 1;
     }
-    // Note: rotate left by 1 when rem > 0 so microframe 0 receives the first extra frame
-    // (gives [6,5,6,5,6,5,6,5] for 44 instead of [5,6,5,6,5,6,5,6]).
-    if rem > 0 {
-        let mut rot = [base; 8];
-        let mut acc2: u16 = 8 - rem; // pre-biased Bresenham so index 0 triggers first
-        let mut j = 0;
-        while j < 8 {
-            acc2 += rem;
-            if acc2 >= 8 {
-                acc2 -= 8;
-                rot[j] = base + 1;
-            }
-            j += 1;
-        }
-        return rot;
-    }
-    out
+    res
+}
+
+/// [`distribute_8_microframes_from`] with `base = frames_per_ms / 8`.
+pub const fn distribute_8_microframes(frames_per_ms: u16) -> [u16; 8] {
+    distribute_8_microframes_from(frames_per_ms / 8, frames_per_ms)
 }
 
 /// Statistics tracked by `FeedbackTracker` for live diagnostics (`doctor` / `test-tone`).
@@ -154,7 +164,7 @@ impl FeedbackTracker {
         self.prev_missed = true;
     }
 
-    /// Ingest one completed feedback packet (`pkt` of 1..=4 bytes).
+    /// Ingest one completed feedback packet (normally 3 bytes; only the first two carry data).
     ///
     /// Implements both `bInterval == 4` (`fn_80004bcd0`) and `bInterval != 4` (`fn_80004bb50`).
     pub fn ingest_packet(&mut self, pkt: &[u8]) {
@@ -164,6 +174,7 @@ impl FeedbackTracker {
         }
 
         let base_ms = self.sample_rate.base_frames_per_ms() as i16;
+        let base_uframe = (base_ms / 8) as u16;
 
         if self.speed == BusSpeed::HighSpeed && self.feedback_interval == 4 {
             // Case A: 1 ms feedback packet (fn_80004bcd0)
@@ -177,7 +188,7 @@ impl FeedbackTracker {
                     let prev_u = prev as u16;
                     self.stats.repaired_packets += 1;
                     self.record_ms_count(prev_u);
-                    for f in distribute_8_microframes(prev_u) {
+                    for f in distribute_8_microframes_from(base_uframe, prev_u) {
                         self.push_packet_frames(f);
                     }
                 }
@@ -189,19 +200,19 @@ impl FeedbackTracker {
                 self.prev_missed = false;
                 self.stats.valid_packets += 1;
                 self.record_ms_count(curr_u);
-                for f in distribute_8_microframes(curr_u) {
+                for f in distribute_8_microframes_from(base_uframe, curr_u) {
                     self.push_packet_frames(f);
                 }
             } else {
                 self.mark_missed_packet();
             }
         } else {
-            // Case B: direct per-packet frame count (fn_80004bb50)
-            let nominal_pkt = match self.speed {
-                BusSpeed::HighSpeed => (base_ms + 4) / 8,
-                BusSpeed::FullSpeed => base_ms,
+            // Case B: direct per-packet frame count (fn_80004bb50). Base and margin as initialized
+            // by fn_80004b050: rate/8000 +/-1 on High-Speed, rate/1000 +/-2 on Full-Speed.
+            let (nominal_pkt, margin) = match self.speed {
+                BusSpeed::HighSpeed => (base_ms / 8, 1),
+                BusSpeed::FullSpeed => (base_ms, 2),
             };
-            let margin = 2;
             let curr = (pkt[0] as i8) as i16;
             if curr >= nominal_pkt - margin && curr <= nominal_pkt + margin && curr > 0 {
                 self.prev_missed = false;
@@ -211,6 +222,25 @@ impl FeedbackTracker {
                 self.mark_missed_packet();
             }
         }
+    }
+
+    /// USB 1.1 Full-Speed implicit feedback (`fn_80004c040`): replay the frame count of one
+    /// received Isochronous IN packet as the size of one Isochronous OUT packet. Packets that are
+    /// lost or more than 2 frames off nominal are replaced by the nominal cadence.
+    pub fn ingest_capture_packet(&mut self, frames: Option<usize>) {
+        let base = self.sample_rate.base_frames_per_ms();
+        let count = match frames {
+            Some(n) if n + 2 >= base as usize && n <= base as usize + 2 => {
+                self.stats.valid_packets += 1;
+                n as u16
+            }
+            _ => {
+                self.stats.invalid_packets += 1;
+                self.next_nominal_frames_per_ms()
+            }
+        };
+        self.record_ms_count(count);
+        self.push_packet_frames(count);
     }
 
     /// Pop the next Isochronous OUT packet's audio frame count (microframe on USB 2.0 HS,
@@ -262,6 +292,81 @@ mod tests {
             distribute_8_microframes(96),
             [12, 12, 12, 12, 12, 12, 12, 12]
         );
+    }
+
+    /// Patterns produced by executing `fn_80004b050` / `fn_80004ae40` of the real `dyncrd_u.sys`
+    /// in an emulator: `(frames_per_ms, base, patterns for frames_per_ms - 2 ..= +2)`.
+    #[test]
+    fn test_microframe_patterns_match_windows_driver_golden() {
+        let golden: [(u16, u16, [[u16; 8]; 5]); 4] = [
+            (
+                44,
+                5,
+                [
+                    [6, 5, 5, 5, 6, 5, 5, 5],
+                    [5, 5, 6, 5, 6, 5, 6, 5],
+                    [6, 5, 6, 5, 6, 5, 6, 5],
+                    [6, 6, 5, 6, 5, 6, 5, 6],
+                    [5, 6, 6, 6, 5, 6, 6, 6],
+                ],
+            ),
+            (
+                48,
+                6,
+                [
+                    [5, 6, 6, 6, 5, 6, 6, 6],
+                    [5, 6, 6, 6, 6, 6, 6, 6],
+                    [6, 6, 6, 6, 6, 6, 6, 6],
+                    [7, 6, 6, 6, 6, 6, 6, 6],
+                    [7, 6, 6, 6, 7, 6, 6, 6],
+                ],
+            ),
+            (
+                88,
+                11,
+                [
+                    [10, 11, 11, 11, 10, 11, 11, 11],
+                    [10, 11, 11, 11, 11, 11, 11, 11],
+                    [11, 11, 11, 11, 11, 11, 11, 11],
+                    [12, 11, 11, 11, 11, 11, 11, 11],
+                    [12, 11, 11, 11, 12, 11, 11, 11],
+                ],
+            ),
+            (
+                96,
+                12,
+                [
+                    [11, 12, 12, 12, 11, 12, 12, 12],
+                    [11, 12, 12, 12, 12, 12, 12, 12],
+                    [12, 12, 12, 12, 12, 12, 12, 12],
+                    [13, 12, 12, 12, 12, 12, 12, 12],
+                    [13, 12, 12, 12, 13, 12, 12, 12],
+                ],
+            ),
+        ];
+        for (ms, base, patterns) in golden {
+            for (i, want) in patterns.iter().enumerate() {
+                assert_eq!(
+                    distribute_8_microframes_from(base, ms + i as u16 - 2),
+                    *want,
+                    "ms={ms} i={i}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_full_speed_implicit_feedback() {
+        let mut fb = FeedbackTracker::new(BusSpeed::FullSpeed, SampleRate::Hz48000, 0);
+        for n in [48, 49, 47, 48] {
+            fb.ingest_capture_packet(Some(n));
+        }
+        fb.ingest_capture_packet(None); // lost packet -> nominal
+        fb.ingest_capture_packet(Some(3)); // implausible -> nominal
+        let got: Vec<u16> = (0..6).map(|_| fb.next_out_packet_frames()).collect();
+        assert_eq!(got, [48, 49, 47, 48, 48, 48]);
+        assert_eq!(fb.stats.nominal_fallbacks, 0);
+        assert_eq!(fb.stats.invalid_packets, 2);
     }
 
     #[test]

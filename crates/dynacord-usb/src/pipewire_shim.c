@@ -2,6 +2,7 @@
 
 #include <pipewire/pipewire.h>
 #include <pipewire/version.h>
+#include <spa/node/io.h>
 #include <spa/param/audio/format-utils.h>
 #include <spa/pod/builder.h>
 
@@ -18,8 +19,48 @@ struct dynacord_pw_ctx {
     uint32_t quantum_frames;
     dynacord_pw_capture_cb capture_cb;
     dynacord_pw_playback_cb playback_cb;
+    dynacord_pw_lost_cb lost_cb;
     void *userdata;
+    struct spa_io_rate_match *capture_rate;  /* resampler control areas, owned by PipeWire */
+    struct spa_io_rate_match *playback_rate;
+    int stopping;
 };
+
+/* `speed` > 1 means the resampler must consume its input faster (ring too full). PipeWire's
+ * `rate` is the inverse: values > 1 make it produce more output per input frame. Verified against
+ * PipeWire 1.6 with a device clock 200 ppm off: the wrong sign runs away to the limit. */
+static void apply_rate(struct spa_io_rate_match *rm, double speed) {
+    if (rm) {
+        rm->rate = 1.0 / speed;
+        SPA_FLAG_SET(rm->flags, SPA_IO_RATE_MATCH_FLAG_ACTIVE);
+    }
+}
+
+static void on_capture_io_changed(void *userdata, uint32_t id, void *area, uint32_t size) {
+    struct dynacord_pw_ctx *ctx = (struct dynacord_pw_ctx *)userdata;
+    if (id == SPA_IO_RateMatch) {
+        ctx->capture_rate = area && size >= sizeof(*ctx->capture_rate) ? area : NULL;
+    }
+}
+
+static void on_playback_io_changed(void *userdata, uint32_t id, void *area, uint32_t size) {
+    struct dynacord_pw_ctx *ctx = (struct dynacord_pw_ctx *)userdata;
+    if (id == SPA_IO_RateMatch) {
+        ctx->playback_rate = area && size >= sizeof(*ctx->playback_rate) ? area : NULL;
+    }
+}
+
+static void on_state_changed(void *userdata, enum pw_stream_state old,
+                             enum pw_stream_state state, const char *error) {
+    struct dynacord_pw_ctx *ctx = (struct dynacord_pw_ctx *)userdata;
+    if (ctx->stopping || !ctx->lost_cb) {
+        return;
+    }
+    if (state == PW_STREAM_STATE_ERROR ||
+        (state == PW_STREAM_STATE_UNCONNECTED && old != PW_STREAM_STATE_UNCONNECTED)) {
+        ctx->lost_cb(ctx->userdata);
+    }
+}
 
 static void set_err(char *buf, size_t len, const char *msg) {
     if (buf && len > 0) {
@@ -55,7 +96,8 @@ static void on_capture_process(void *userdata) {
 
     int32_t *dst = (int32_t *)buf->datas[0].data;
     if (ctx->capture_cb) {
-        ctx->capture_cb(ctx->userdata, dst, n_frames, ctx->channels);
+        apply_rate(ctx->capture_rate,
+                   ctx->capture_cb(ctx->userdata, dst, n_frames, ctx->channels));
     } else {
         memset(dst, 0, (size_t)n_frames * stride);
     }
@@ -87,7 +129,9 @@ static void on_playback_process(void *userdata) {
             uint32_t n_frames = size / stride;
             if (n_frames > 0 && ctx->playback_cb) {
                 const uint8_t *base = (const uint8_t *)buf->datas[0].data + offset;
-                ctx->playback_cb(ctx->userdata, (const int32_t *)base, n_frames, ctx->channels);
+                apply_rate(ctx->playback_rate,
+                           ctx->playback_cb(ctx->userdata, (const int32_t *)base, n_frames,
+                                            ctx->channels));
             }
         }
     }
@@ -97,11 +141,15 @@ static void on_playback_process(void *userdata) {
 
 static const struct pw_stream_events capture_events = {
     PW_VERSION_STREAM_EVENTS,
+    .state_changed = on_state_changed,
+    .io_changed = on_capture_io_changed,
     .process = on_capture_process,
 };
 
 static const struct pw_stream_events playback_events = {
     PW_VERSION_STREAM_EVENTS,
+    .state_changed = on_state_changed,
+    .io_changed = on_playback_io_changed,
     .process = on_playback_process,
 };
 
@@ -116,11 +164,14 @@ static const struct spa_pod *build_audio_format(
     info.rate = sample_rate;
     info.channels = channels;
     if (channels >= 4) {
-        /* Ch 0/1 = FL/FR (MAS-L/R or USB 1/2), Ch 2/3 = AUX0/AUX1 (AUX 1/2 or USB 3/4) */
-        info.position[0] = SPA_AUDIO_CHANNEL_FL;
-        info.position[1] = SPA_AUDIO_CHANNEL_FR;
-        info.position[2] = SPA_AUDIO_CHANNEL_AUX0;
-        info.position[3] = SPA_AUDIO_CHANNEL_AUX1;
+        /* All four channels must be AUXn, like PipeWire's own "Pro Audio" profile. PipeWire's
+         * channel mixer silences AUX channels in a layout that also contains FL/FR, and would
+         * upmix stereo into the second pair for FL,FR,RL,RR. With an all-AUX layout channels are
+         * paired 1:1, so stereo applications use exactly the first pair (USB 1/2, MAS-L/R). */
+        info.position[0] = SPA_AUDIO_CHANNEL_AUX0;
+        info.position[1] = SPA_AUDIO_CHANNEL_AUX1;
+        info.position[2] = SPA_AUDIO_CHANNEL_AUX2;
+        info.position[3] = SPA_AUDIO_CHANNEL_AUX3;
     } else {
         info.position[0] = SPA_AUDIO_CHANNEL_FL;
         info.position[1] = SPA_AUDIO_CHANNEL_FR;
@@ -134,6 +185,7 @@ dynacord_pw_ctx *dynacord_pw_start(
     uint32_t quantum_frames,
     dynacord_pw_capture_cb capture_cb,
     dynacord_pw_playback_cb playback_cb,
+    dynacord_pw_lost_cb lost_cb,
     void *userdata,
     char *err_buf,
     size_t err_buf_len
@@ -155,6 +207,7 @@ dynacord_pw_ctx *dynacord_pw_start(
     ctx->quantum_frames = quantum_frames > 0 ? quantum_frames : 128;
     ctx->capture_cb = capture_cb;
     ctx->playback_cb = playback_cb;
+    ctx->lost_cb = lost_cb;
     ctx->userdata = userdata;
 
     ctx->loop = pw_thread_loop_new("dynacord-pw", NULL);
@@ -283,6 +336,7 @@ void dynacord_pw_stop(dynacord_pw_ctx *ctx) {
     if (!ctx) {
         return;
     }
+    ctx->stopping = 1;
     if (ctx->loop) {
         pw_thread_loop_stop(ctx->loop);
     }
