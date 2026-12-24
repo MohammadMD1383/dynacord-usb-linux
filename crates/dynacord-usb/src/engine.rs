@@ -280,6 +280,9 @@ pub struct EngineConfig {
     pub buffer_ms: Option<u32>,
     /// Transfer length in ms if it must differ from the preset's.
     pub heartbeat_ms: Option<u32>,
+    /// Give up with `ErrorKind::TimedOut` if the console stops sending or taking audio without an
+    /// error, but not before the session has reached this age. `None` = carry on regardless.
+    pub stall_after: Option<Duration>,
     /// Repair the samples counted in [`StreamStatsAtomic::clicks`].
     pub repair_clicks: bool,
 }
@@ -295,6 +298,7 @@ impl Default for EngineConfig {
             buffer_ms: None,
             heartbeat_ms: None,
             repair_clicks: true,
+            stall_after: None,
         }
     }
 }
@@ -698,6 +702,8 @@ pub fn run_usb_streaming_session(
     let mut fatal_error: Option<io::Error> = None;
     let started = Instant::now();
     let mut health_checked = false;
+    let (mut last_in, mut last_out) = (started, started);
+    let mut frames_at_last_check = 0u64;
 
     if !realtime && cfg.priority_mode == PriorityMode::Always {
         request_for_current_thread(
@@ -1078,6 +1084,31 @@ pub fn run_usb_streaming_session(
                     }
                 }
             }
+        }
+        // The real console can fall silent without reporting anything, for example after its input
+        // ran dry. Judged after collecting all transfers, so that our own delay does not count.
+        let now = Instant::now();
+        if total_capture_frames != frames_at_last_check {
+            frames_at_last_check = total_capture_frames;
+            last_in = now;
+        }
+        if out_completed > 0 {
+            last_out = now;
+        }
+        const STALL: Duration = Duration::from_millis(500);
+        if cfg.stall_after.is_some_and(|t| now - started >= t)
+            && (now - last_in >= STALL || now - last_out >= STALL)
+        {
+            let what = if now - last_out >= STALL {
+                "taking"
+            } else {
+                "sending"
+            };
+            fatal_error = Some(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("the console stopped {what} audio, starting it again"),
+            ));
+            break;
         }
         // Every queued playback transfer finished before we woke up: the console ran dry.
         if out_completed >= out_urb_count {

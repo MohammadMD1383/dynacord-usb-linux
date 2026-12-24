@@ -97,6 +97,8 @@ pub struct Faults {
     pub short_capture_urbs: AtomicU32,
     /// Stop streaming for good when the playback queue runs dry, as reported for a real console.
     pub halt_on_underrun: AtomicBool,
+    /// Send no more input until the stream is restarted, without any error.
+    pub stop_input: AtomicBool,
     /// Milliseconds for which the console disappears from the bus.
     pub unplug_ms: AtomicU32,
 }
@@ -139,6 +141,7 @@ struct State {
     frames: u64,
     captured_frames: u64,
     halted: bool,
+    input_stopped: bool,
     fb_history: [u8; 3],
     fb_prev_frames: u64,
     fb_count: u32,
@@ -233,6 +236,7 @@ impl State {
         self.frames = 0;
         self.captured_frames = 0;
         self.halted = false;
+        self.input_stopped = false;
         self.fb_prev_frames = 0;
         self.fb_history = [(self.rate / 1000) as u8; 3];
         self.out_started = false;
@@ -294,6 +298,7 @@ impl VirtualConsole {
                 frames: 0,
                 captured_frames: 0,
                 halted: false,
+                input_stopped: false,
                 fb_history: [48; 3],
                 fb_prev_frames: 0,
                 fb_count: 0,
@@ -393,7 +398,10 @@ impl VirtualConsole {
         if let Some(start) = st.clock_start {
             let secs = (st.ticks - start) as f64 * TICK_NS as f64 * 1e-9;
             st.frames = (secs * st.rate as f64 * (1.0 + self.ppm * 1e-6)) as u64;
-            self.capture(st);
+            st.input_stopped |= self.faults.stop_input.swap(false, Ordering::Relaxed);
+            if !st.input_stopped {
+                self.capture(st);
+            }
         }
         self.playback(st);
         if st.ticks % 8 == 0 {

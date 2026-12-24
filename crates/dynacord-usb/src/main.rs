@@ -204,6 +204,8 @@ fn run_sessions(
     stop_flag: &AtomicBool,
 ) -> io::Result<()> {
     let mut waited_msg_printed = false;
+    // Sessions in a row that ended because the console fell silent.
+    let mut stalls = 0u32;
 
     while !stop_flag.load(Ordering::Relaxed) {
         // Before reading the settings, so that a change made from here on restarts the session.
@@ -396,6 +398,13 @@ fn run_sessions(
             buffer_ms: settings.buffer_ms,
             repair_clicks: settings.repair,
             heartbeat_ms,
+            // A restart interrupts everything, so do it rarely, and leave a console alone whose
+            // input stays dead: its outputs may still work.
+            stall_after: match stalls {
+                0 => Some(Duration::from_secs(2)),
+                1..=3 => Some(Duration::from_secs(10)),
+                _ => None,
+            },
         };
 
         eprintln!(
@@ -418,6 +427,11 @@ fn run_sessions(
 
         let interrupt = Arc::clone(&service.interrupt);
         let res = run_usb_streaming_session(&mut dev, cfg, Arc::clone(&queues), interrupt);
+        let healthy = queues.stats.capture_frames.load(Ordering::Relaxed) > hz as u64 * 60;
+        match &res {
+            Err(e) if e.kind() == io::ErrorKind::TimedOut && !healthy => stalls += 1,
+            _ => stalls = 0,
+        }
         service.session_ended(match &res {
             Ok(summary) => Ok(summary.disconnected),
             Err(e) => Err(e.to_string()),

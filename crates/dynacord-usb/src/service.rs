@@ -270,6 +270,15 @@ impl Service {
         let new = current.zip(s.seen, |a, b| a.saturating_sub(b));
         s.seen = current;
         inner.totals = inner.totals.zip(new, |a, b| a + b);
+        if driving && new.capture_rebuffers > 0 {
+            self.log.add(
+                Kind::Info,
+                format!(
+                    "An application was too slow or has just started ({} blocks missed)",
+                    new.capture_rebuffers
+                ),
+            );
+        }
         // The audio server's waits are only counted: an app that pauses causes them too.
         let audible = Counters {
             playback_rebuffers: 0,
@@ -463,6 +472,10 @@ impl Service {
                     virtual_usb::installed().ok_or("Only the virtual console has faults")?;
                 let f = &console.faults;
                 let n = req["n"].as_u64().unwrap_or(0) as u32;
+                if text("kind") == "stop-input" {
+                    f.stop_input.store(true, Ordering::Relaxed);
+                    return done;
+                }
                 let which = match text("kind") {
                     "unplug" => &f.unplug_ms,
                     "lose-input" => &f.lose_capture_blocks,

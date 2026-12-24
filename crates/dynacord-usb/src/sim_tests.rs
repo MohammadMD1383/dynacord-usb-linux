@@ -246,6 +246,30 @@ fn silent_apps_never_let_the_console_run_dry() {
 }
 
 #[test]
+fn a_silent_console_is_noticed_and_starts_again() {
+    let cfg = EngineConfig {
+        stall_after: Some(Duration::ZERO),
+        ..config(SampleRate::Hz96000, LatencyPreset::Normal)
+    };
+    let console = VirtualConsole::new(Source::Tones, 0.0);
+    for _ in 0..2 {
+        let queues = StreamQueues::new();
+        let stop = Arc::new(AtomicBool::new(false));
+        let mut dev = UsbDevice::open(console.discovered()).unwrap();
+        let session = {
+            let q = Arc::clone(&queues);
+            spawn(move || run_usb_streaming_session(&mut dev, cfg, q, stop))
+        };
+        sleep(Duration::from_millis(700));
+        assert!(!session.is_finished());
+        assert!(queues.stats.capture_frames.load(Ordering::Relaxed) > 40_000);
+        console.faults.stop_input.store(true, Ordering::Relaxed);
+        let err = session.join().unwrap().unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
+    }
+}
+
+#[test]
 fn midi_travels_through_both_ports() {
     let s = Session::start(
         Source::Tones,
