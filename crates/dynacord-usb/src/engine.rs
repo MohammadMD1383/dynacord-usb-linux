@@ -8,8 +8,8 @@
 //! - Dual-Port MIDI (`M4_M4_C1` 9-byte packets <-> `MidiByteRing` x 2 ports, RX & TX)
 
 use std::io;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use dynacord_proto::descriptor::TransferType;
@@ -62,8 +62,15 @@ pub struct StreamQueues {
     /// Second copy of the captured audio for the recorder, independent of the audio backend.
     pub tap: Option<Arc<AudioRing>>,
     pub levels: [Levels; 2],
-    /// `eventfd` to signal after new capture data, or -1. Used when the console clocks PipeWire.
-    pub capture_event: AtomicI32,
+    /// Called by the USB thread after new capture data. Used when the console clocks PipeWire.
+    pub on_capture: Mutex<Option<Box<dyn Fn() + Send>>>,
+    /// Frames that stay in `capture_audio` while following another clock.
+    pub capture_cushion: AtomicUsize,
+    /// How the backend last filled `playback_audio` after a pause, while the console clocks it.
+    pub playback_start: PlaybackStart,
+    /// Frames from input to output while the console clocks PipeWire: a constant that follows from
+    /// counting them.
+    pub round_trip: AtomicUsize,
     /// `true` while the console clocks the whole PipeWire graph (no resampling).
     pub console_driving: AtomicBool,
     /// Block size of the audio backend, as last seen.
@@ -75,7 +82,35 @@ pub struct StreamQueues {
     epoch: Instant,
 }
 
+/// Lets the USB thread drop the padding that turns out not to be needed. The backend pads for the
+/// worst case, because it does not know how soon the USB side begins to read.
+#[derive(Default)]
+pub struct PlaybackStart {
+    /// Silent frames in front of the first block; 0 = nothing may be dropped.
+    pub pad: AtomicUsize,
+    /// Frames that must be left when the next block arrives.
+    pub margin: AtomicUsize,
+    pub pushed_ns: AtomicU64,
+}
+
 impl StreamQueues {
+    /// Called when the USB side begins to read `playback_audio`, `transfer` frames at a time.
+    fn drop_spare_padding(&self, transfer: usize, rate: u32) {
+        let start = &self.playback_start;
+        let pad = start.pad.swap(0, Ordering::AcqRel);
+        let block = self.backend_block.load(Ordering::Relaxed);
+        if pad == 0 {
+            return;
+        }
+        let age_ns = self
+            .now_ns()
+            .saturating_sub(start.pushed_ns.load(Ordering::Relaxed));
+        let until_next = block.saturating_sub((age_ns as f64 * 1e-9 * rate as f64) as usize);
+        let keep = transfer + until_next + start.margin.load(Ordering::Relaxed);
+        let spare = self.playback_audio.available_read().saturating_sub(keep);
+        self.playback_audio.skip_consumer(spare.min(pad));
+    }
+
     pub fn new() -> Arc<Self> {
         Self::with_tap(None)
     }
@@ -84,7 +119,10 @@ impl StreamQueues {
         Arc::new(Self {
             tap,
             levels: Default::default(),
-            capture_event: AtomicI32::new(-1),
+            on_capture: Mutex::new(None),
+            capture_cushion: AtomicUsize::new(0),
+            playback_start: PlaybackStart::default(),
+            round_trip: AtomicUsize::new(0),
             console_driving: AtomicBool::new(false),
             backend_block: AtomicUsize::new(0),
             realtime: AtomicU32::new(0),
@@ -124,42 +162,48 @@ impl StreamQueues {
     }
 }
 
-/// Calculated delay between the USB connection and the applications, in ms.
+/// Delay between the USB connection and the applications, in frames.
 #[derive(Debug, Clone, Copy)]
 pub struct Latency {
-    pub capture_ms: f64,
-    pub playback_ms: f64,
-    /// One block of the audio backend.
-    pub block_ms: f64,
+    /// From a sample's arrival over USB to the end of the block that contains it.
+    pub capture: usize,
+    /// From the start of a block to the moment its first sample leaves over USB.
+    pub playback: usize,
+    pub block: usize,
 }
 
 impl Latency {
-    pub fn total_ms(&self) -> f64 {
-        self.capture_ms + self.block_ms + self.playback_ms
+    /// For a sample that an application passes from the inputs to the outputs.
+    pub fn round_trip(&self) -> usize {
+        self.capture + self.block + self.playback
     }
 }
 
 impl StreamQueues {
     /// `None` until the audio backend has run.
-    pub fn latency(&self, rate: u32) -> Option<Latency> {
+    pub fn latency(&self) -> Option<Latency> {
         let block = self.backend_block.load(Ordering::Relaxed);
         if block == 0 {
             return None;
         }
-        let ms = |frames: usize| frames as f64 * 1000.0 / rate as f64;
+        // Input waits for its transfer to fill up, and at the output one transfer is on its way
+        // while the others wait behind it.
         let transfer = self.urb_frames.load(Ordering::Relaxed);
+        if self.console_driving.load(Ordering::Relaxed) {
+            let capture = transfer / 2;
+            let round_trip = self.round_trip.load(Ordering::Relaxed);
+            return (round_trip > 0).then(|| Latency {
+                capture,
+                playback: round_trip.saturating_sub(block + capture),
+                block,
+            });
+        }
         let cushion = self.playback_prefill.load(Ordering::Relaxed);
         let queued = self.usb_queue_frames.load(Ordering::Relaxed);
-        // When following another clock the input has a cushion of the same size as the output.
-        let capture = if self.console_driving.load(Ordering::Relaxed) {
-            transfer
-        } else {
-            cushion
-        };
         Some(Latency {
-            capture_ms: ms(capture),
-            playback_ms: ms(cushion + queued),
-            block_ms: ms(block),
+            capture: self.capture_cushion.load(Ordering::Relaxed),
+            playback: (cushion + queued).saturating_sub(transfer / 2),
+            block,
         })
     }
 }
@@ -547,6 +591,7 @@ pub fn run_usb_streaming_session(
                 .load(Ordering::Acquire)
                 .max(urb_nominal_frames);
             if queues.playback_audio.available_read() >= need {
+                queues.drop_spare_padding(urb_nominal_frames, cfg.sample_rate.as_u32());
                 queues.playback_running.store(true, Ordering::Release);
             }
         }
@@ -1012,12 +1057,10 @@ pub fn run_usb_streaming_session(
         if disconnected || fatal_error.is_some() {
             break;
         }
-        if in_completed > 0 {
-            let event = queues.capture_event.load(Ordering::Acquire);
-            if event >= 0 {
-                let one = 1u64;
-                unsafe { libc::write(event, &one as *const u64 as *const libc::c_void, 8) };
-            }
+        // Also without new input, because more than one block can be waiting. The lock is only ever
+        // taken by someone else while the backend starts and stops.
+        if let Ok(Some(notify)) = queues.on_capture.try_lock().as_deref() {
+            notify();
         }
         // Every queued capture transfer finished before we woke up: the console had nowhere to put
         // its data for a moment.

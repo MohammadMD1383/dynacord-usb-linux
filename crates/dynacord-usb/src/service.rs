@@ -372,7 +372,9 @@ impl Service {
                 "console_clock": driving,
                 "clock_offset_ppm": q.stats.capture_ppm.load(Ordering::Relaxed) as i64,
                 "block": q.backend_block.load(Ordering::Relaxed),
-                "latency_ms": q.latency(s.rate).map(|l| (l.total_ms() * 10.0).round() / 10.0),
+                "latency_ms": q
+                    .latency()
+                    .map(|l| (l.round_trip() as f64 * 10_000.0 / s.rate as f64).round() / 10.0),
             });
         }
         v

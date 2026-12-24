@@ -343,6 +343,7 @@ impl VirtualConsole {
 
     /// Frames received on the outputs, oldest first (the last few seconds).
     #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(all(test, feature = "pipewire")), allow(dead_code))]
     pub fn take_played(&self) -> Vec<[i32; 4]> {
         self.st.lock().unwrap().played.drain(..).collect()
     }

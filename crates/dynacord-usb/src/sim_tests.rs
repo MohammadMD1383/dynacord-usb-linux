@@ -263,3 +263,119 @@ fn midi_travels_through_both_ports() {
     }
     s.finish();
 }
+
+/// The whole way: application, PipeWire, driver, console and back. Needs a session with PipeWire 1.0
+/// or later, a session manager and `pw-cat`:
+/// `cargo test -p dynacord-usb console_clock -- --ignored --nocapture`
+///
+/// `DYNACORD_TEST_QUANTUM`, `DYNACORD_TEST_SECS` and `DYNACORD_TEST_RATE` change the defaults.
+#[cfg(feature = "pipewire")]
+#[test]
+#[ignore = "needs a running PipeWire session"]
+fn console_clock_passes_every_bit_through_pipewire() {
+    use crate::pipewire::PipeWireBridge;
+    use dynacord_proto::BusSpeed;
+    use std::process::{Child, Command};
+
+    let env = |name: &str, default: u32| {
+        std::env::var(name).map_or(default, |v| v.parse().expect("a number"))
+    };
+    let quantum = env("DYNACORD_TEST_QUANTUM", 128);
+    let secs = env("DYNACORD_TEST_SECS", 6);
+    let hz = env("DYNACORD_TEST_RATE", 48_000);
+    let rate = SampleRate::ALL
+        .into_iter()
+        .find(|r| r.as_u32() == hz)
+        .unwrap();
+    // The pattern repeats after 2^22 frames, which is far enough apart to be told apart here.
+    let dir = std::env::temp_dir().join(format!("dynacord_exact_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (sent, received) = (dir.join("sent.wav"), dir.join("received.raw"));
+    let frames: Vec<_> = (1..=(secs * hz) as u64)
+        .map(|n| std::array::from_fn(|c| counter_sample(n, c)))
+        .collect();
+    crate::diag::write_wav_24bit(&sent, hz, 4, &frames).unwrap();
+
+    let s = Session::start(
+        Source::Loopback,
+        120.0,
+        EngineConfig {
+            heartbeat_ms: Some((quantum * 1000 / hz).clamp(1, 3)),
+            ..config(rate, LatencyPreset::Normal)
+        },
+    );
+    let bridge = PipeWireBridge::start(
+        BusSpeed::HighSpeed,
+        rate,
+        quantum,
+        true,
+        Some(3),
+        Arc::clone(&s.queues),
+    )
+    .unwrap();
+    sleep(Duration::from_secs(2));
+    let pw_cat = |mode: &str, node: &str, file: &std::path::Path| -> Child {
+        Command::new("pw-cat")
+            .args([mode, "--target", node, "--format", "s32", "--channels", "4"])
+            .args(["--channel-map", "FL,FR,RL,RR"])
+            .args(["--rate", &hz.to_string()])
+            .arg(file)
+            .spawn()
+            .expect("pw-cat")
+    };
+    let mut rec = pw_cat("--record", "dynacord_usb_capture_4ch", &received);
+    sleep(Duration::from_secs(1));
+    let mut play = pw_cat("--playback", "dynacord_usb_playback_4ch", &sent);
+    play.wait().unwrap();
+    sleep(Duration::from_millis(500));
+    unsafe { libc::kill(rec.id() as i32, libc::SIGINT) };
+    rec.wait().unwrap();
+
+    let leading = s.queues.console_driving.load(Ordering::Relaxed);
+    let latency = s.queues.latency();
+    let dropouts = s.queues.stats.dropouts.load(Ordering::Relaxed);
+    let missed = s.queues.stats.capture_rebuffers.load(Ordering::Relaxed);
+    let played = s.console.take_played();
+    drop(bridge);
+    s.finish();
+    let raw = std::fs::read(&received).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    /// Longest run of consecutive counter frames.
+    fn exact(x: &[[i32; 4]]) -> usize {
+        let (mut best, mut run, mut next) = (0, 0, 0);
+        for f in x {
+            let n = counter_frame(f).filter(|n| *n > 0);
+            run = match n {
+                Some(n) if n == next => run + 1,
+                Some(_) => 1,
+                None => 0,
+            };
+            next = n.map_or(0, |n| n + 1);
+            best = best.max(run);
+        }
+        best
+    }
+    // pw-cat writes an "AU" header of 24 bytes or a plain file, depending on its version, so find
+    // the first frame of the pattern instead of assuming a header length.
+    let received = (0..16)
+        .map(|skip| {
+            raw[skip..]
+                .chunks_exact(16)
+                .map(|b| {
+                    std::array::from_fn(|c| i32::from_le_bytes(b[c * 4..][..4].try_into().unwrap()))
+                })
+                .collect::<Vec<[i32; 4]>>()
+        })
+        .max_by_key(|x| exact(x))
+        .unwrap();
+    println!(
+        "{hz} Hz, block {quantum}: console got {} and app got {} of {} frames in one exact run; {latency:?}, {dropouts} dropouts, {missed} missed cycles",
+        exact(&played),
+        exact(&received),
+        frames.len()
+    );
+    assert!(leading, "another device clocks the graph");
+    // pw-cat itself may lose its first blocks while its stream starts.
+    assert!(exact(&received) >= frames.len() - 4 * quantum as usize);
+}

@@ -5,12 +5,15 @@
 #include <pipewire/version.h>
 #include <spa/node/io.h>
 #include <spa/param/audio/format-utils.h>
+#include <spa/param/latency-utils.h>
 #include <spa/pod/builder.h>
+#include <spa/utils/dll.h>
 
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* The four-channel nodes. The everyday stereo devices keep the names that these had up to v0.2.0,
  * so a default device saved in the desktop settings stays plain stereo. */
@@ -38,7 +41,42 @@ struct dynacord_pw_ctx {
     int split_loaded;
     int capture_ready;
     int playback_ready;
+
+    /* Console clock */
+    int console_clock;
+    dynacord_pw_available_cb available_cb;
+    dynacord_pw_latency_cb latency_cb;
+    struct pw_loop *data_loop;       /* realtime loop of the capture stream */
+    struct spa_source *ready_event;  /* on data_loop, signalled by the USB thread */
+    struct spa_source *cycle_timer;  /* on data_loop */
+    struct spa_source *latency_timer;
+    uint32_t reported_latency[2];
+    /* Only used on data_loop: */
+    struct spa_io_position *position;
+    struct spa_dll dll;
+    uint64_t last_cycle_ns;
+    double expected_ns; /* smoothed time at which the next block is complete */
+    double cycle_speed;
+    double due_ns;      /* start of the next cycle, or 0 while its block is incomplete */
+    int first_cycle;
 };
+
+/* End of `struct spa_io_clock`. Our release is built with the headers of PipeWire 0.3.48, which
+ * still call these bytes padding. Their place has been fixed since PipeWire 0.3.65. */
+struct clock_target {
+    struct spa_fraction rate;
+    uint64_t duration;
+};
+
+static struct clock_target *clock_target(struct spa_io_clock *clock) {
+    return (struct clock_target *)(&clock->next_nsec + 1);
+}
+
+/* The console can only lead with a PipeWire that lets drivers read their target. */
+static int runtime_can_lead(void) {
+    int major = 0;
+    return sscanf(pw_get_library_version(), "%d", &major) == 1 && major >= 1;
+}
 
 /* One selectable mono or stereo device on top of the four-channel one. */
 struct split_device {
@@ -67,6 +105,127 @@ static const struct split_device split_sinks[] = {
     { "dynacord_out_4", "Dynacord OUT USB 4 (mono)", 3, 1, 5 },
 };
 
+static uint64_t now_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return SPA_TIMESPEC_TO_NSEC(&ts);
+}
+
+static int console_leads(struct dynacord_pw_ctx *ctx) {
+    return ctx->console_clock && pw_stream_is_driving(ctx->capture_stream);
+}
+
+/* USB delivers audio in steps of one transfer, so blocks are complete a little early or late. This
+ * starts the cycles at even distances instead, which gives applications the full block time. It adds
+ * nothing to the round trip: that is a fixed number of samples, whenever they are processed.
+ *
+ * Runs on the realtime loop whenever audio has arrived and when a cycle is due. */
+static void clock_graph(struct dynacord_pw_ctx *ctx) {
+    struct spa_io_position *pos = ctx->position;
+    if (!pos || !console_leads(ctx) ||
+        pw_stream_get_state(ctx->capture_stream, NULL) != PW_STREAM_STATE_STREAMING) {
+        ctx->last_cycle_ns = 0;
+        ctx->due_ns = 0;
+        return;
+    }
+    struct clock_target *target = clock_target(&pos->clock);
+    if (target->duration == 0 || target->rate.denom == 0) {
+        return;
+    }
+    size_t frames = target->duration * ctx->sample_rate / target->rate.denom;
+    size_t transfer = 0;
+    uint64_t age_ns = 0;
+    size_t available = ctx->available_cb(ctx->userdata, &transfer, &age_ns);
+    if (available < frames) {
+        return;
+    }
+    uint64_t now = now_ns();
+    double cycle_ns = (double)target->duration * SPA_NSEC_PER_SEC / target->rate.denom;
+
+    if (ctx->due_ns == 0) {
+        /* A new block is complete. */
+        /* When its last sample was recorded: count back from the last transfer. */
+        double complete_ns =
+            (double)(now - age_ns) - 1e9 * (available - frames) / ctx->sample_rate;
+        double late_ns = complete_ns - ctx->expected_ns;
+        ctx->first_cycle = now - ctx->last_cycle_ns > cycle_ns + 100 * SPA_NSEC_PER_MSEC;
+        if (ctx->first_cycle || late_ns > 5e6 || late_ns < -5e6) {
+            spa_dll_init(&ctx->dll);
+            spa_dll_set_bw(&ctx->dll, SPA_DLL_BW_MAX, target->duration, target->rate.denom);
+            ctx->expected_ns = complete_ns;
+            late_ns = 0;
+        }
+        ctx->cycle_speed = spa_dll_update(&ctx->dll, late_ns * 1e-9 * target->rate.denom);
+        /* The sample may have to wait for the rest of its transfer. If the computer was busy and
+         * several cycles are due, still give the applications time to finish each. */
+        ctx->due_ns = SPA_MAX(ctx->expected_ns + 1e9 * transfer / ctx->sample_rate,
+                              ctx->last_cycle_ns + cycle_ns * 0.5);
+        ctx->expected_ns += cycle_ns / ctx->cycle_speed;
+    }
+    if (now + 20 * SPA_NSEC_PER_USEC < ctx->due_ns) {
+        uint64_t due = (uint64_t)ctx->due_ns;
+        struct timespec at = {
+            .tv_sec = due / SPA_NSEC_PER_SEC,
+            .tv_nsec = due % SPA_NSEC_PER_SEC,
+        };
+        pw_loop_update_timer(ctx->data_loop, ctx->cycle_timer, &at, NULL, true);
+        return;
+    }
+
+    pos->clock.nsec = (uint64_t)ctx->due_ns;
+    pos->clock.rate = target->rate;
+    pos->clock.position += pos->clock.duration;
+    pos->clock.duration = target->duration;
+    pos->clock.delay = 0;
+    pos->clock.rate_diff = ctx->cycle_speed;
+    pos->clock.next_nsec = (uint64_t)(ctx->due_ns + cycle_ns / ctx->cycle_speed);
+    ctx->last_cycle_ns = now;
+    ctx->due_ns = 0;
+    pw_stream_trigger_process(ctx->capture_stream);
+}
+
+static void on_capture_ready(void *userdata, uint64_t count) {
+    clock_graph((struct dynacord_pw_ctx *)userdata);
+}
+
+void dynacord_pw_capture_ready(dynacord_pw_ctx *ctx) {
+    pw_loop_signal_event(ctx->data_loop, ctx->ready_event);
+}
+
+/* Tell applications the delay of `stream`, so that they can line up recorded tracks. */
+static void publish_latency(struct pw_stream *stream, enum spa_direction direction,
+                            uint32_t frames) {
+    uint8_t buf[512];
+    struct spa_pod_builder b = SPA_POD_BUILDER_INIT(buf, sizeof(buf));
+    struct spa_latency_info info;
+    memset(&info, 0, sizeof(info));
+    info.direction = direction;
+    info.min_quantum = info.max_quantum = 1.0f;
+    info.min_rate = info.max_rate = frames;
+    const struct spa_pod *params[1] = { spa_latency_build(&b, SPA_PARAM_Latency, &info) };
+    pw_stream_update_params(stream, params, 1);
+}
+
+static void on_latency_timer(void *userdata, uint64_t expirations) {
+    struct dynacord_pw_ctx *ctx = (struct dynacord_pw_ctx *)userdata;
+    uint32_t frames[2] = { 0, 0 };
+    ctx->latency_cb(ctx->userdata, frames);
+    for (int i = 0; i < 2; i++) {
+        uint32_t old = ctx->reported_latency[i];
+        uint32_t change = frames[i] > old ? frames[i] - old : old - frames[i];
+        /* Applications recompute their delay compensation each time: skip insignificant changes. */
+        if (change <= 4) {
+            continue;
+        }
+        ctx->reported_latency[i] = frames[i];
+        if (i == 0) {
+            publish_latency(ctx->capture_stream, SPA_DIRECTION_OUTPUT, frames[i]);
+        } else {
+            publish_latency(ctx->playback_stream, SPA_DIRECTION_INPUT, frames[i]);
+        }
+    }
+}
+
 /* `speed` > 1 means the resampler must consume its input faster (ring too full). PipeWire's
  * `rate` is the inverse: values > 1 make it produce more output per input frame. Verified against
  * PipeWire 1.6 with a device clock 200 ppm off: the wrong sign runs away to the limit. */
@@ -77,10 +236,19 @@ static void apply_rate(struct spa_io_rate_match *rm, double speed) {
     }
 }
 
+static void stop_resampling(struct spa_io_rate_match *rm) {
+    if (rm) {
+        rm->rate = 1.0;
+        SPA_FLAG_CLEAR(rm->flags, SPA_IO_RATE_MATCH_FLAG_ACTIVE);
+    }
+}
+
 static void on_capture_io_changed(void *userdata, uint32_t id, void *area, uint32_t size) {
     struct dynacord_pw_ctx *ctx = (struct dynacord_pw_ctx *)userdata;
     if (id == SPA_IO_RateMatch) {
         ctx->capture_rate = area && size >= sizeof(*ctx->capture_rate) ? area : NULL;
+    } else if (id == SPA_IO_Position) {
+        ctx->position = area && size >= sizeof(*ctx->position) ? area : NULL;
     }
 }
 
@@ -185,10 +353,21 @@ static void set_err(char *buf, size_t len, const char *msg) {
     }
 }
 
+/* Console frames in the current cycle while the console leads. */
+static uint32_t leading_frames(const struct dynacord_pw_ctx *ctx) {
+    const struct spa_io_clock *c = &ctx->position->clock;
+    return (uint32_t)(c->duration * ctx->sample_rate / SPA_MAX(c->rate.denom, 1u));
+}
+
 static void on_capture_process(void *userdata) {
     struct dynacord_pw_ctx *ctx = (struct dynacord_pw_ctx *)userdata;
     struct pw_buffer *b = pw_stream_dequeue_buffer(ctx->capture_stream);
     if (!b) {
+        if (ctx->position && console_leads(ctx)) {
+            /* The applications have not finished the previous cycle and will hear silence. */
+            ctx->capture_cb(ctx->userdata, NULL, leading_frames(ctx), ctx->channels,
+                            DYNACORD_PW_CONSOLE);
+        }
         return;
     }
 
@@ -207,16 +386,21 @@ static void on_capture_process(void *userdata) {
         n_frames = (uint32_t)b->requested;
     }
 #endif
+    int clock = DYNACORD_PW_FOLLOW;
+    if (ctx->position && console_leads(ctx)) {
+        n_frames = SPA_MIN(leading_frames(ctx), max_frames);
+        clock = ctx->first_cycle ? DYNACORD_PW_CONSOLE_START : DYNACORD_PW_CONSOLE;
+    }
     if (n_frames == 0 || n_frames > max_frames) {
         n_frames = max_frames;
     }
 
     int32_t *dst = (int32_t *)buf->datas[0].data;
-    if (ctx->capture_cb) {
-        apply_rate(ctx->capture_rate,
-                   ctx->capture_cb(ctx->userdata, dst, n_frames, ctx->channels));
+    double speed = ctx->capture_cb(ctx->userdata, dst, n_frames, ctx->channels, clock);
+    if (clock == DYNACORD_PW_FOLLOW) {
+        apply_rate(ctx->capture_rate, speed);
     } else {
-        memset(dst, 0, (size_t)n_frames * stride);
+        stop_resampling(ctx->capture_rate);
     }
 
     buf->datas[0].chunk->offset = 0;
@@ -244,11 +428,16 @@ static void on_playback_process(void *userdata) {
                 size = avail;
             }
             uint32_t n_frames = size / stride;
-            if (n_frames > 0 && ctx->playback_cb) {
+            if (n_frames > 0) {
                 const uint8_t *base = (const uint8_t *)buf->datas[0].data + offset;
-                apply_rate(ctx->playback_rate,
-                           ctx->playback_cb(ctx->userdata, (const int32_t *)base, n_frames,
-                                            ctx->channels));
+                int clock = console_leads(ctx) ? DYNACORD_PW_CONSOLE : DYNACORD_PW_FOLLOW;
+                double speed = ctx->playback_cb(ctx->userdata, (const int32_t *)base, n_frames,
+                                                ctx->channels, clock);
+                if (clock == DYNACORD_PW_FOLLOW) {
+                    apply_rate(ctx->playback_rate, speed);
+                } else {
+                    stop_resampling(ctx->playback_rate);
+                }
             }
         }
     }
@@ -293,13 +482,38 @@ static const struct spa_pod *build_audio_format(
     return spa_format_audio_raw_build(b, SPA_PARAM_EnumFormat, &info);
 }
 
+/* The list of event sources belongs to the realtime thread, so change it there. */
+static int do_add_clock_sources(struct spa_loop *loop, bool async, uint32_t seq, const void *data,
+                              size_t size, void *userdata) {
+    struct dynacord_pw_ctx *ctx = (struct dynacord_pw_ctx *)userdata;
+    ctx->ready_event = pw_loop_add_event(ctx->data_loop, on_capture_ready, ctx);
+    ctx->cycle_timer = pw_loop_add_timer(ctx->data_loop, on_capture_ready, ctx);
+    return 0;
+}
+
+static int do_remove_clock_sources(struct spa_loop *loop, bool async, uint32_t seq,
+                                 const void *data, size_t size, void *userdata) {
+    struct dynacord_pw_ctx *ctx = (struct dynacord_pw_ctx *)userdata;
+    if (ctx->ready_event) {
+        pw_loop_destroy_source(ctx->data_loop, ctx->ready_event);
+    }
+    if (ctx->cycle_timer) {
+        pw_loop_destroy_source(ctx->data_loop, ctx->cycle_timer);
+    }
+    ctx->ready_event = ctx->cycle_timer = NULL;
+    return 0;
+}
+
 dynacord_pw_ctx *dynacord_pw_start(
     uint32_t sample_rate,
     uint32_t channels,
     uint32_t quantum_frames,
     int split_devices,
+    int console_clock,
     dynacord_pw_capture_cb capture_cb,
     dynacord_pw_playback_cb playback_cb,
+    dynacord_pw_available_cb available_cb,
+    dynacord_pw_latency_cb latency_cb,
     dynacord_pw_lost_cb lost_cb,
     void *userdata,
     char *err_buf,
@@ -324,7 +538,16 @@ dynacord_pw_ctx *dynacord_pw_start(
     ctx->capture_cb = capture_cb;
     ctx->playback_cb = playback_cb;
     ctx->lost_cb = lost_cb;
+    ctx->available_cb = available_cb;
+    ctx->latency_cb = latency_cb;
     ctx->userdata = userdata;
+    if (console_clock && !runtime_can_lead()) {
+        fprintf(stderr, "[dynacord-usb] Warning: the console clock needs PipeWire 1.0 or later, "
+                        "this is %s; following the computer's clock instead\n",
+                pw_get_library_version());
+        console_clock = 0;
+    }
+    ctx->console_clock = console_clock;
 
     ctx->loop = pw_thread_loop_new("dynacord-pw", NULL);
     if (!ctx->loop) {
@@ -387,6 +610,15 @@ dynacord_pw_ctx *dynacord_pw_start(
         NULL
     );
 
+    if (console_clock) {
+        /* Above every sound card (at most 2000 or so) and PipeWire's own dummy driver. */
+        pw_properties_set(cap_props, "priority.driver", "35001");
+        pw_properties_set(pb_props, "priority.driver", "35000");
+        /* Any other rate or block size would bring the resampler back. */
+        pw_properties_set(cap_props, "node.force-rate", rate_str);
+        pw_properties_setf(cap_props, "node.force-quantum", "%u", ctx->quantum_frames);
+    }
+
     struct pw_loop *raw_loop = pw_thread_loop_get_loop(ctx->loop);
     ctx->capture_stream = pw_stream_new_simple(
         raw_loop,
@@ -422,12 +654,18 @@ dynacord_pw_ctx *dynacord_pw_start(
     enum pw_stream_flags flags =
         (enum pw_stream_flags)(PW_STREAM_FLAG_MAP_BUFFERS | PW_STREAM_FLAG_RT_PROCESS);
 
+    ctx->latency_timer = pw_loop_add_timer(raw_loop, on_latency_timer, ctx);
+    if (ctx->latency_timer) {
+        struct timespec second = { .tv_sec = 1 };
+        pw_loop_update_timer(raw_loop, ctx->latency_timer, &second, &second, false);
+    }
+
     /* Audio/Source produces audio OUT into PipeWire */
     int rc1 = pw_stream_connect(
         ctx->capture_stream,
         PW_DIRECTION_OUTPUT,
         PW_ID_ANY,
-        flags,
+        console_clock ? flags | PW_STREAM_FLAG_DRIVER : flags,
         cap_params,
         1
     );
@@ -447,6 +685,19 @@ dynacord_pw_ctx *dynacord_pw_start(
         return NULL;
     }
 
+    /* The realtime loop exists once the stream is connected. */
+    if (console_clock) {
+        struct pw_context *context =
+            pw_core_get_context(pw_stream_get_core(ctx->capture_stream));
+        ctx->data_loop = pw_data_loop_get_loop(pw_context_get_data_loop(context));
+        pw_loop_invoke(ctx->data_loop, do_add_clock_sources, 0, NULL, 0, true, ctx);
+        if (!ctx->ready_event || !ctx->cycle_timer) {
+            set_err(err_buf, err_buf_len, "could not create the clock event");
+            dynacord_pw_stop(ctx);
+            return NULL;
+        }
+    }
+
     if (pw_thread_loop_start(ctx->loop) < 0) {
         set_err(err_buf, err_buf_len, "pw_thread_loop_start failed");
         dynacord_pw_stop(ctx);
@@ -464,9 +715,15 @@ void dynacord_pw_stop(dynacord_pw_ctx *ctx) {
     if (ctx->loop) {
         pw_thread_loop_stop(ctx->loop);
     }
+    if (ctx->data_loop) {
+        pw_loop_invoke(ctx->data_loop, do_remove_clock_sources, 0, NULL, 0, true, ctx);
+    }
     if (ctx->split_context) {
         pw_context_destroy(ctx->split_context); /* unloads the loopback modules too */
         ctx->split_context = NULL;
+    }
+    if (ctx->latency_timer) {
+        pw_loop_destroy_source(pw_thread_loop_get_loop(ctx->loop), ctx->latency_timer);
     }
     if (ctx->capture_stream) {
         pw_stream_destroy(ctx->capture_stream);

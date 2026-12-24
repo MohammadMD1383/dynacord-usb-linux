@@ -38,7 +38,7 @@ use crate::health::EventLog;
 use crate::midi_alsa::AlsaMidiBridge;
 use crate::pipewire::PipeWireBridge;
 use crate::service::Service;
-use crate::settings::Settings;
+use crate::settings::{Clock, Settings};
 use crate::usbdevfs::{find_dynacord_devices, UsbDevice};
 use crate::virtual_usb::{Source, VirtualConsole};
 
@@ -219,6 +219,7 @@ fn run_sessions(
             split_devices,
             ..
         } = settings;
+        let console_margin_ms = (settings.clock == Clock::Console).then_some(settings.margin_ms);
         let devices = find_dynacord_devices()?;
         let Some(info) = devices.into_iter().next() else {
             if once {
@@ -279,6 +280,16 @@ fn run_sessions(
             SampleRate::Hz48000
         };
 
+        // When the console leads, each USB transfer may start a block, so none may be longer than one.
+        let hz = effective_rate.as_u32();
+        let (quantum, heartbeat_ms) = match console_margin_ms {
+            Some(_) => {
+                let quantum = quantum.max(hz / 750);
+                let block_ms = (quantum * 1000 / hz).max(1);
+                (quantum, Some(preset.heartbeat_ms().min(block_ms)))
+            }
+            None => (quantum, None),
+        };
         let queues = StreamQueues::with_tap(Some(Arc::clone(&service.recorder.tap)));
 
         // Start audio backend
@@ -292,6 +303,7 @@ fn run_sessions(
                     effective_rate,
                     quantum,
                     split_devices,
+                    console_margin_ms,
                     Arc::clone(&queues),
                 ) {
                     Ok(pw) => {
@@ -323,6 +335,7 @@ fn run_sessions(
                     effective_rate,
                     quantum,
                     split_devices,
+                    console_margin_ms,
                     Arc::clone(&queues),
                 )?;
                 eprintln!(
@@ -382,7 +395,7 @@ fn run_sessions(
             priority_mode: settings.priority,
             buffer_ms: settings.buffer_ms,
             repair_clicks: settings.repair,
-            ..EngineConfig::default()
+            heartbeat_ms,
         };
 
         eprintln!(
@@ -395,7 +408,7 @@ fn run_sessions(
             preset.out_urb_count()
         );
 
-        let (hz, channels) = (effective_rate.as_u32(), speed.channels());
+        let channels = speed.channels();
         service.recorder.session_starts(hz, channels);
         service.session_started(&queues, &name, hz, channels);
         if settings.record_auto && !service.recorder.is_recording() {
