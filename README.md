@@ -134,8 +134,8 @@ Every input and output can be selected on its own, in the desktop sound settings
 - Prefer a shorter list? `dynacord-usb config --devices main` keeps only the two *all 4 channels* devices.
 
 **Channels 3-4 depend on the console** (see "USB Record Routing" and "Digital Audio Interface" in the owner's manual):
-- Inputs 3-4 always carry the console's **AUX 1 / AUX 2** buses. They are silent until you turn up the AUX 1/2 send on a channel *and* the AUX 1/2 master fader.
-- Outputs 3-4 arrive at the second USB stereo input (Stereo 13-14 on the PowerMate 1000-3). Raise its gain and fader.
+- Inputs 3-4 always carry two console buses: **AUX 1 / AUX 2**, or **AUX / MON** on the CMS 600-3, where `AUX 2` in the names above means MON. They are silent until you turn up that send on a channel *and* the bus's master fader.
+- Outputs 3-4 arrive at the second USB stereo input (Stereo 13-14 on the PowerMate 1000-3, 7-8 on the CMS 600-3). Raise its gain and fader.
 - Inputs 1-2 carry Master L/R in *Live* or MON 1/2 in *Studio* USB record routing.
 
 - **ALSA Sequencer MIDI (`aconnect -l`):** `Dynacord USB-MIDI` with ports `DYNACORD USB-MIDI` and `DYNACORD SystemCtrl`
@@ -181,6 +181,7 @@ Latency presets (`--preset`) match the official Control Panel (`CPLDynacordUSB.e
 ├── crates/
 │   ├── dynacord-proto/                          # #![no_std] zero-dep wire protocol & codecs
 │   └── dynacord-usb/                            # Linux usbdevfs + PipeWire + ALSA MIDI driver & CLI
+├── tests/vm/                                    # Simulated mixer: tests the driver without hardware
 ├── packaging/
 │   ├── 60-dynacord-usb.rules                    # Non-root udev rule for 0562:03eb
 │   ├── dynacord-usb.service                     # systemd --user service unit
