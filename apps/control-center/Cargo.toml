@@ -1,0 +1,20 @@
+[package]
+name = "dynacord-control-center"
+version = "0.3.0"
+edition = "2021"
+license = "MIT"
+description = "Window for the dynacord-usb driver: levels, recorder, health and settings"
+
+# Needs GTK 4.14 and libadwaita 1.5, which are newer than the driver's oldest supported system.
+# Its own workspace keeps the driver independent of them.
+[workspace]
+
+[dependencies]
+adw = { package = "libadwaita", version = "0.7", features = ["v1_5"] }
+async-channel = "2"
+gtk = { package = "gtk4", version = "0.9", features = ["v4_12"] }
+serde_json = "1"
+
+[profile.release]
+lto = true
+strip = true

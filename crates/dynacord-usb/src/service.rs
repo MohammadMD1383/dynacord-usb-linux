@@ -270,19 +270,11 @@ impl Service {
         let new = current.zip(s.seen, |a, b| a.saturating_sub(b));
         s.seen = current;
         inner.totals = inner.totals.zip(new, |a, b| a + b);
-        if driving && new.capture_rebuffers > 0 {
-            self.log.add(
-                Kind::Info,
-                format!(
-                    "An application was too slow or has just started ({} blocks missed)",
-                    new.capture_rebuffers
-                ),
-            );
-        }
-        // The audio server's waits are only counted: an app that pauses causes them too.
+        // The audio server's waits are only counted: an app that pauses causes them too. While the
+        // console is the clock, a wait at the input means that the apps missed a block.
         let audible = Counters {
             playback_rebuffers: 0,
-            capture_rebuffers: 0,
+            capture_rebuffers: if driving { new.capture_rebuffers } else { 0 },
             ..new
         };
         if audible != Counters::default() {
@@ -302,6 +294,7 @@ impl Service {
             return;
         }
         inner.log_at = None;
+        let rate = inner.session.as_ref().map_or(48_000, |s| s.rate);
         let p = std::mem::take(&mut inner.pending);
         if p.dropouts > 0 {
             self.log.add(
@@ -315,13 +308,26 @@ impl Service {
         if p.capture_lost > 0 {
             self.log.add(
                 Kind::Problem,
-                format!("Input lost: {} samples", p.capture_lost),
+                format!(
+                    "Input lost: {:.1} ms ({} samples)",
+                    p.capture_lost as f64 * 1000.0 / rate as f64,
+                    p.capture_lost
+                ),
             );
         }
         if p.usb_errors > 0 {
             self.log.add(
                 Kind::Problem,
                 format!("{} USB transfers failed", p.usb_errors),
+            );
+        }
+        if p.capture_rebuffers > 0 {
+            self.log.add(
+                Kind::Info,
+                format!(
+                    "An application was too slow or has just started ({} blocks missed)",
+                    p.capture_rebuffers
+                ),
             );
         }
         if p.clicks > 0 {

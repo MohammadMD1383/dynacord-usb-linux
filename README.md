@@ -88,6 +88,34 @@ To completely remove everything with zero trace:
 
 ---
 
+## Control Center, Recorder & Health Log
+
+New to the driver, or alone with the mixer? Follow [First day with the mixer](docs/first_day_with_the_mixer.md).
+
+![Dynacord Control Center](docs/images/control-center.png)
+
+The **Dynacord Control Center** is a window for the running driver: levels and clip lights of all channels, the recorder, every dropout with its time, and the settings. It is a separate package (`dynacord-control-center`) and needs libadwaita 1.5 (Ubuntu 24.04, Fedora 40, or later). From source: `apps/control-center/install.sh`. Closing the window changes nothing: the driver does all the work.
+
+The same from a terminal:
+
+| Command | |
+| :--- | :--- |
+| `dynacord-usb status [--watch] [--json]` | Levels, dropouts, delay, last events |
+| `dynacord-usb record start` / `record stop` | Record all inputs, 24 bit, one WAV file per take |
+| `dynacord-usb mark "Song 2"` | Marker in the recording (WAV cue point) |
+| `dynacord-usb report --save report.txt` | Everything needed for a problem report |
+| `dynacord-usb run --virtual` | Try the driver without a mixer |
+
+- **The recorder sits inside the driver**, before PipeWire and any recording app, so a crash there does not touch it. It keeps the last 30 seconds from before you start it. If the mixer is unplugged, the file goes on with silence of the same length, so it stays in time. After a crash or power failure the file is still readable up to the last 2 seconds. A text file next to each take lists its markers, peaks and problems. `config --record auto` records whenever the mixer is connected.
+- **Health log:** `~/.local/state/dynacord-usb/health.log`
+- **Own programs** can use the same [control socket](docs/control_socket.md).
+
+### Console clock (experimental)
+
+Normally the computer's sound clock leads and PipeWire converts the mixer's sound to it. With `dynacord-usb config --clock console` the mixer leads instead: no conversion, so 24-bit samples pass unchanged at 100 % volume, and there is less delay. Programs get the exact delay and can line up recorded tracks. All of this was only checked with the virtual mixer, whose clock and data format follow recordings of a real one. It needs PipeWire 1.0 or later.
+
+---
+
 ## Real-Hardware Testing Checklist (PowerMate 3 / CMS 3)
 
 Run these commands in order the first time you connect a physical Dynacord console to Linux:
@@ -147,9 +175,9 @@ The console runs on its own crystal. The driver measures the offset and lets Pip
 dynacord-usb config                     # show
 dynacord-usb config --preset relaxed    # change and save
 ```
-Available: `--rate`, `--preset`, `--quantum`, `--buffer <ms|auto>`, `--priority <ask|always|never>` and `--devices <all|main>`. Options given to `run` apply to that run only.
+A running driver applies them at once. Available: `--rate`, `--preset`, `--quantum`, `--buffer <ms|auto>`, `--priority <ask|always|never>`, `--devices <all|main>`, `--clock <follow|console>`, `--margin <ms>`, `--repair <on|off>`, `--record <manual|auto>`, `--record-dir`, `--record-preroll <s>` and `--record-split <min>`. Options given to `run` apply to that run only.
 
-**Busy computers:** no extra packages or realtime permissions are needed; without them the driver queues more audio (24 ms). If the computer is still too busy and audio really drops out, it asks for your password once (`pkexec`) to raise its own priority until it stops. Use `--priority never` to turn that off.
+**Busy computers:** no extra packages or realtime permissions are needed. The driver asks RTKit, which most desktops have, for realtime priority. Without it, it queues more audio (24 ms). If the computer is still too busy and audio really drops out, it asks for your password once (`pkexec`) to raise its own priority until it stops. Use `--priority never` to turn that off.
 
 To enable automatic background startup on login:
 ```bash
@@ -181,6 +209,7 @@ Latency presets (`--preset`) match the official Control Panel (`CPLDynacordUSB.e
 ├── crates/
 │   ├── dynacord-proto/                          # #![no_std] zero-dep wire protocol & codecs
 │   └── dynacord-usb/                            # Linux usbdevfs + PipeWire + ALSA MIDI driver & CLI
+├── apps/control-center/                         # GTK window for the driver (separate build)
 ├── tests/vm/                                    # Simulated mixer: tests the driver without hardware
 ├── packaging/
 │   ├── 60-dynacord-usb.rules                    # Non-root udev rule for 0562:03eb
@@ -188,6 +217,8 @@ Latency presets (`--preset`) match the official Control Panel (`CPLDynacordUSB.e
 │   ├── install.sh                               # Safe distro-agnostic installer
 │   └── uninstall.sh                             # Clean uninstaller
 ├── docs/
+│   ├── first_day_with_the_mixer.md              # Step-by-step start and troubleshooting
+│   ├── control_socket.md                        # JSON interface of the running driver
 │   └── dynacord_usb_audio_technical_paper.md    # Complete reverse-engineering technical specification
 ├── analysis/                                    # Disassembly helper, golden-vector emulator, decoded ASM, string dumps
 └── vendor/                                      # Extracted reference Windows driver v2.9.95.2 & PDF

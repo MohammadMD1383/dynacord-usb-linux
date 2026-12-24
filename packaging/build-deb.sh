@@ -45,6 +45,7 @@ chmod 644 "${STAGE}/usr/lib/systemd/user/dynacord-usb.service"
 
 install -m644 "${REPO_ROOT}/LICENSE" "${STAGE}/usr/share/doc/dynacord-usb/copyright"
 install -m644 "${REPO_ROOT}/README.md" "${STAGE}/usr/share/doc/dynacord-usb/README.md"
+install -m644 "${REPO_ROOT}/docs/first_day_with_the_mixer.md" "${STAGE}/usr/share/doc/dynacord-usb/first_day_with_the_mixer.md"
 
 INSTALLED_KB="$(du -sk "${STAGE}/usr" | awk '{print $1}')"
 

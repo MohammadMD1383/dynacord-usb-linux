@@ -86,9 +86,47 @@ jobs:
           name: release-assets-${{ matrix.tar_suffix }}
           path: dist/*
 
+  build-control-center:
+    name: Build control center (${{ matrix.tar_suffix }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            tar_suffix: linux-x86_64
+            deb_arch: amd64
+          - os: ubuntu-24.04-arm
+            tar_suffix: linux-aarch64
+            deb_arch: arm64
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install GTK development headers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential pkg-config libadwaita-1-dev
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build and package
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          cargo build --release --locked --manifest-path apps/control-center/Cargo.toml
+          ./apps/control-center/package.sh "${TAG}" "${{ matrix.deb_arch }}" "${{ matrix.tar_suffix }}" dist
+
+      - name: Upload built assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: control-center-${{ matrix.tar_suffix }}
+          path: dist/*
+
   publish:
     name: Publish GitHub Release
-    needs: build-assets
+    needs: [build-assets, build-control-center]
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -145,6 +183,11 @@ jobs:
           \`\`\`
 
           *(For headless / non-PipeWire systems, use the \`*-no-pipewire.tar.gz\` archive.)*
+
+          **Control center (window with levels, recorder and settings; needs Ubuntu 24.04, Fedora 40 or later):**
+          install \`dynacord-control-center_${VER}_amd64.deb\`, or unpack \`dynacord-control-center-${TAG}-linux-x86_64.tar.gz\` and run \`./install.sh\`.
+
+          New here? Read [First day with the mixer](https://github.com/MohammadMD1383/dynacord-usb-linux/blob/${TAG}/docs/first_day_with_the_mixer.md).
 
           ### Verify After Plugging In Your Dynacord Console
           \`\`\`bash
