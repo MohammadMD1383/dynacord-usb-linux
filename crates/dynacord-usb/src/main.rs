@@ -4,6 +4,7 @@
 mod alsa_loop;
 #[cfg_attr(not(feature = "pipewire"), allow(dead_code))]
 mod clockmatch;
+mod capture;
 mod diag;
 mod engine;
 mod midi_alsa;
@@ -11,7 +12,10 @@ mod pipewire;
 mod priority;
 mod ringbuf;
 mod settings;
+#[cfg(test)]
+mod sim_tests;
 mod usbdevfs;
+mod virtual_usb;
 
 use std::io;
 use std::path::PathBuf;
@@ -303,6 +307,7 @@ fn run_daemon(
             realtime_priority: Some(70),
             priority_mode: settings.priority,
             buffer_ms: settings.buffer_ms,
+            ..EngineConfig::default()
         };
 
         eprintln!(

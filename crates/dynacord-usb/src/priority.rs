@@ -1,9 +1,94 @@
-//! On-demand realtime priority. Nothing is installed or changed permanently: when the driver needs
-//! it, polkit asks for the password once and `chrt` raises this one running thread.
+//! Realtime priority for the USB thread. Nothing is installed or changed permanently.
+//!
+//! 1. Directly, if the system's limits allow it.
+//! 2. From RTKit, the desktop service that also serves PipeWire. It needs no password.
+//! 3. On demand, polkit asks for the password once and `chrt` raises this one running thread.
 
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::thread;
+use std::time::{Duration, Instant};
+
+/// How the USB thread got its priority.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Realtime {
+    None = 0,
+    Limits = 1,
+    RtKit = 2,
+}
+
+impl Realtime {
+    pub fn label(code: u32) -> &'static str {
+        match code {
+            1 => "system limits",
+            2 => "RTKit",
+            _ => "none",
+        }
+    }
+}
+
+/// Raise the calling thread without asking the user for anything.
+pub fn acquire_realtime(priority: i32) -> Realtime {
+    if crate::usbdevfs::try_enable_realtime_priority(priority) {
+        Realtime::Limits
+    } else if ask_rtkit() {
+        Realtime::RtKit
+    } else {
+        Realtime::None
+    }
+}
+
+static RT_THREAD: AtomicI32 = AtomicI32::new(0);
+
+/// The kernel sends SIGXCPU when a realtime thread computes for too long without a pause. Go back
+/// to normal priority instead of being killed.
+extern "C" fn on_cpu_limit(_sig: libc::c_int) {
+    let param = libc::sched_param { sched_priority: 0 };
+    unsafe { libc::sched_setscheduler(RT_THREAD.load(Ordering::SeqCst), libc::SCHED_OTHER, &param) };
+}
+
+fn ask_rtkit() -> bool {
+    /// RTKit's own upper limits.
+    const PRIORITY: &str = "20";
+    const MAX_BURST_US: libc::rlim_t = 200_000;
+
+    let tid = unsafe { libc::syscall(libc::SYS_gettid) } as i32;
+    let burst = libc::rlimit {
+        rlim_cur: MAX_BURST_US / 2,
+        rlim_max: MAX_BURST_US,
+    };
+    unsafe {
+        RT_THREAD.store(tid, Ordering::SeqCst);
+        libc::signal(libc::SIGXCPU, on_cpu_limit as *const () as libc::sighandler_t);
+        // RTKit refuses programs that could hang the computer.
+        libc::setrlimit(libc::RLIMIT_RTTIME, &burst);
+    }
+    let child = Command::new("busctl")
+        .args(["--system", "--timeout=1", "call"])
+        .args(["org.freedesktop.RealtimeKit1", "/org/freedesktop/RealtimeKit1"])
+        .args(["org.freedesktop.RealtimeKit1", "MakeThreadRealtimeWithPID", "ttu"])
+        .args([std::process::id().to_string(), tid.to_string()])
+        .arg(PRIORITY)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    let Ok(mut child) = child else {
+        return false;
+    };
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(5)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+        }
+    }
+}
 
 /// When to ask for realtime priority if the system does not grant it by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

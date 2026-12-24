@@ -8,7 +8,7 @@
 //! - Dual-Port MIDI (`M4_M4_C1` 9-byte packets <-> `MidiByteRing` x 2 ports, RX & TX)
 
 use std::io;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -27,11 +27,11 @@ use dynacord_proto::pcm24::{
 };
 use dynacord_proto::{BusSpeed, LatencyPreset, SampleRate};
 
-use crate::priority::{request_for_current_thread, PriorityMode};
+use crate::capture::{CaptureFilter, LossDetector};
+use crate::priority::{acquire_realtime, request_for_current_thread, PriorityMode, Realtime};
 use crate::ringbuf::{AudioRing, MidiByteRing};
 use crate::usbdevfs::{
-    cancel_and_drain_urblist, poll_usb, reap_urb_nonblocking, try_enable_realtime_priority,
-    AsyncUrb, UrbKind, UsbDevice, USBDEVFS_URB_TYPE_BULK, USBDEVFS_URB_TYPE_INTERRUPT,
+    cancel_and_drain_urblist, poll_usb, reap_urb_nonblocking, AsyncUrb, UrbKind, UsbDevice, USBDEVFS_URB_TYPE_BULK, USBDEVFS_URB_TYPE_INTERRUPT,
     USBDEVFS_URB_TYPE_ISO,
 };
 
@@ -59,12 +59,36 @@ pub struct StreamQueues {
     pub urb_frames: AtomicUsize,
     /// Set by a backend that lost its connection (e.g. PipeWire was restarted).
     pub backend_failed: AtomicBool,
+    /// Second copy of the captured audio for the recorder, independent of the audio backend.
+    pub tap: Option<Arc<AudioRing>>,
+    pub levels: [Levels; 2],
+    /// `eventfd` to signal after new capture data, or -1. Used when the console clocks PipeWire.
+    pub capture_event: AtomicI32,
+    /// `true` while the console clocks the whole PipeWire graph (no resampling).
+    pub console_driving: AtomicBool,
+    /// Block size of the audio backend, as last seen.
+    pub backend_block: AtomicUsize,
+    /// How the USB thread is scheduled ([`Realtime`] as `u32`).
+    pub realtime: AtomicU32,
+    /// USB playback audio queued in the kernel, in frames.
+    pub usb_queue_frames: AtomicUsize,
     epoch: Instant,
 }
 
 impl StreamQueues {
     pub fn new() -> Arc<Self> {
+        Self::with_tap(None)
+    }
+
+    pub fn with_tap(tap: Option<Arc<AudioRing>>) -> Arc<Self> {
         Arc::new(Self {
+            tap,
+            levels: Default::default(),
+            capture_event: AtomicI32::new(-1),
+            console_driving: AtomicBool::new(false),
+            backend_block: AtomicUsize::new(0),
+            realtime: AtomicU32::new(0),
+            usb_queue_frames: AtomicUsize::new(0),
             // Large enough for PipeWire's biggest quantum (8192) at 96 kHz. This is capacity, not
             // latency: the backend regulates the actual fill level.
             capture_audio: AudioRing::with_capacity(32768),
@@ -100,6 +124,34 @@ impl StreamQueues {
     }
 }
 
+/// Peak levels of one direction since the reader last took them.
+#[derive(Default)]
+pub struct Levels {
+    pub peak: [AtomicU32; 4],
+    /// Runs of consecutive full-scale samples.
+    pub clips: [AtomicU32; 4],
+}
+
+impl Levels {
+    fn note(&self, frames: &[[i32; 4]]) {
+        /// Three full-scale samples in a row: one alone can be a legitimate peak.
+        const CLIP_RUN: u32 = 3;
+        const FULL_SCALE: u32 = 0x7FFF_FF00;
+        for c in 0..4 {
+            let (mut peak, mut run) = (0u32, 0u32);
+            for f in frames {
+                let v = f[c].unsigned_abs();
+                peak = peak.max(v);
+                run = if v >= FULL_SCALE { run + 1 } else { 0 };
+                if run == CLIP_RUN {
+                    self.clips[c].fetch_add(1, Ordering::Relaxed);
+                }
+            }
+            self.peak[c].fetch_max(peak, Ordering::Relaxed);
+        }
+    }
+}
+
 /// Atomic telemetry snapshot updated by the USB streaming thread.
 #[derive(Default)]
 pub struct StreamStatsAtomic {
@@ -122,6 +174,10 @@ pub struct StreamStatsAtomic {
     pub dropouts: AtomicU64,
     /// Measured console clock offset against the audio server, in ppm (`i64` bits).
     pub capture_ppm: AtomicU64,
+    /// Input frames the console lost because this program did not fetch them in time.
+    pub capture_lost: AtomicU64,
+    /// Samples with the stale sign bit described at [`CaptureFilter`].
+    pub clicks: AtomicU64,
 }
 
 /// USB audio queued in each direction when realtime priority is not available.
@@ -138,6 +194,10 @@ pub struct EngineConfig {
     pub priority_mode: PriorityMode,
     /// USB queue length in ms; `None` = automatic.
     pub buffer_ms: Option<u32>,
+    /// Transfer length in ms if it must differ from the preset's.
+    pub heartbeat_ms: Option<u32>,
+    /// Repair the samples counted in [`StreamStatsAtomic::clicks`].
+    pub repair_clicks: bool,
 }
 
 impl Default for EngineConfig {
@@ -149,6 +209,8 @@ impl Default for EngineConfig {
             realtime_priority: Some(70),
             priority_mode: PriorityMode::Never,
             buffer_ms: None,
+            heartbeat_ms: None,
+            repair_clicks: true,
         }
     }
 }
@@ -190,9 +252,11 @@ pub fn run_usb_streaming_session(
         ));
     }
 
-    let realtime = cfg
+    let class = cfg
         .realtime_priority
-        .is_some_and(try_enable_realtime_priority);
+        .map_or(Realtime::None, acquire_realtime);
+    let realtime = class != Realtime::None;
+    queues.realtime.store(class as u32, Ordering::Relaxed);
 
     // 1. Configure & claim interfaces, activate alt settings
     dev.configure_and_claim_all()?;
@@ -202,7 +266,7 @@ pub fn run_usb_streaming_session(
 
     let fd = dev.raw_fd();
     let eps = dev.endpoints;
-    let hb_ms = cfg.preset.heartbeat_ms();
+    let hb_ms = cfg.heartbeat_ms.unwrap_or(cfg.preset.heartbeat_ms());
     // Without realtime priority other programs can delay this thread by many milliseconds, so keep
     // enough transfers queued in the kernel to ride that out. Plain desktops must work as they are.
     let queue_ms = match cfg.buffer_ms {
@@ -213,7 +277,10 @@ pub fn run_usb_streaming_session(
     let min_urbs = queue_ms.div_ceil(hb_ms as usize);
     let out_urb_count = match cfg.buffer_ms {
         Some(_) => min_urbs.max(2),
-        None => cfg.preset.out_urb_count().max(min_urbs),
+        // The preset describes a queue length in time, also when shorter transfers are used.
+        None => (cfg.preset.out_urb_count() * cfg.preset.heartbeat_ms() as usize)
+            .div_ceil(hb_ms as usize)
+            .max(min_urbs),
     };
     let in_urb_count = BULK_IN_URB_COUNT.max(min_urbs);
     let out_pkts_per_urb = speed.packets_per_out_urb(hb_ms);
@@ -365,6 +432,9 @@ pub fn run_usb_streaming_session(
 
     let urb_nominal_frames = cfg.sample_rate.as_u32() as usize * hb_ms as usize / 1000;
     queues.reset_for_session(urb_nominal_frames);
+    queues
+        .usb_queue_frames
+        .store(urb_nominal_frames * out_urb_count, Ordering::Relaxed);
 
     // Helper closures for submitting each URB type
     let submit_audio_in = |urb: &mut AsyncUrb| -> io::Result<()> {
@@ -402,6 +472,19 @@ pub fn run_usb_streaming_session(
         )
     };
 
+    let mut filter = CaptureFilter::new(cfg.repair_clicks && speed == BusSpeed::HighSpeed);
+    let mut deliver = |frames: &mut [[i32; 4]]| {
+        let clicks = filter.process(frames);
+        if clicks > 0 {
+            queues.stats.clicks.fetch_add(clicks, Ordering::Relaxed);
+        }
+        queues.levels[0].note(frames);
+        queues.capture_audio.push_slice(frames);
+        if let Some(tap) = &queues.tap {
+            tap.push_slice(frames);
+        }
+    };
+    let mut loss = LossDetector::new(cfg.sample_rate.as_u32());
     let mut last_bad_feedback = [0u8; 4];
     let mut total_playback_frames: u64 = 0;
     let mut total_capture_frames: u64 = 0;
@@ -440,6 +523,7 @@ pub fn run_usb_streaming_session(
             for f in &mut scratch[popped..frames] {
                 *f = [0, 0, 0, 0];
             }
+            queues.levels[1].note(&scratch[..frames]);
             let pkt_bytes = frames * out_bpf;
             let dst_slice = &mut urb.buffer[byte_off..byte_off + pkt_bytes];
             let written = match speed {
@@ -605,6 +689,7 @@ pub fn run_usb_streaming_session(
 
         // Reap all currently completed URBs
         let mut out_completed = 0usize;
+        let mut in_completed = 0usize;
         loop {
             let reaped = match reap_urb_nonblocking(fd) {
                 Ok(Some(item)) => item,
@@ -675,6 +760,7 @@ pub fn run_usb_streaming_session(
                 UrbKind::AudioIn => {
                     if let Some(urb) = audio_in_urbs.get_mut(idx) {
                         urb.in_flight = false;
+                        in_completed += 1;
                         let st = urb.urb_ref().status;
                         if st == 0 {
                             consecutive_fatal_errors = 0;
@@ -698,7 +784,7 @@ pub fn run_usb_streaming_session(
                                                 &bulk_residual,
                                                 &mut decode_scratch[..FRAMES_PER_512B_BLOCK],
                                             );
-                                            queues.capture_audio.push_slice(&decode_scratch[..n]);
+                                            deliver(&mut decode_scratch[..n]);
                                             total_capture_frames += n as u64;
                                             bulk_residual_len = 0;
                                         }
@@ -712,7 +798,7 @@ pub fn run_usb_streaming_session(
                                             &rem_slice[..full_bytes],
                                             &mut decode_scratch,
                                         );
-                                        queues.capture_audio.push_slice(&decode_scratch[..n]);
+                                        deliver(&mut decode_scratch[..n]);
                                         total_capture_frames += n as u64;
                                     }
                                     let tail = rem_slice.len() - full_bytes;
@@ -741,7 +827,7 @@ pub fn run_usb_streaming_session(
                                                 &urb.buffer[off..off + actual],
                                                 &mut decode_scratch,
                                             );
-                                            queues.capture_audio.push_slice(&decode_scratch[..n]);
+                                            deliver(&mut decode_scratch[..n]);
                                             total_capture_frames += n as u64;
                                         }
                                         off += stride;
@@ -766,6 +852,7 @@ pub fn run_usb_streaming_session(
                                 break;
                             }
                             capture_error_streak += 1;
+                            loss.suspect();
                         }
 
                         if let Err(e) = submit_audio_in(urb) {
@@ -884,6 +971,30 @@ pub fn run_usb_streaming_session(
 
         if disconnected || fatal_error.is_some() {
             break;
+        }
+        if in_completed > 0 {
+            let event = queues.capture_event.load(Ordering::Acquire);
+            if event >= 0 {
+                let one = 1u64;
+                unsafe { libc::write(event, &one as *const u64 as *const libc::c_void, 8) };
+            }
+        }
+        // Every queued capture transfer finished before we woke up: the console had nowhere to put
+        // its data for a moment.
+        if in_completed >= in_urb_count {
+            loss.suspect();
+        }
+        if in_completed > 0 {
+            let lost = loss.update(started.elapsed(), total_capture_frames);
+            if lost > 0 {
+                queues.stats.capture_lost.fetch_add(lost, Ordering::Relaxed);
+                // Keep the recording as long as the performance, so its tracks stay in time.
+                if let Some(tap) = &queues.tap {
+                    for _ in 0..lost {
+                        tap.push_one([0; 4]);
+                    }
+                }
+            }
         }
         // Every queued playback transfer finished before we woke up: the console ran dry.
         if out_completed >= out_urb_count {
