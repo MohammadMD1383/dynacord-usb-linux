@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use dynacord_proto::{LatencyPreset, SampleRate};
 
+use crate::capture::FadeIn;
 use crate::engine::{run_usb_streaming_session, EngineConfig, SessionSummary, StreamQueues};
 use crate::ringbuf::AudioRing;
 use crate::usbdevfs::UsbDevice;
@@ -86,7 +87,8 @@ fn capture_is_bit_exact_and_complete_at_every_rate() {
     for (rate, s) in sessions {
         let (_, x) = s.finish();
         assert!(x.len() > rate.as_u32() as usize, "{rate:?}: {}", x.len());
-        for (i, f) in x.iter().enumerate() {
+        assert_eq!(x[0], [0; 4], "the first moment is silent");
+        for (i, f) in x.iter().enumerate().skip(FadeIn::frames(rate.as_u32())) {
             assert_eq!(counter_frame(f), Some(i as u64), "{rate:?} frame {i}");
         }
     }
@@ -99,6 +101,7 @@ fn loopback_returns_every_bit_and_playback_follows_the_console_clock() {
         -150.0,
         config(SampleRate::Hz96000, LatencyPreset::Fast),
     );
+    sleep(Duration::from_millis(100)); // the start is silent
     let mut sent = 0u64;
     for _ in 0..400 {
         while s.queues.playback_audio.available_write() > 1024 && sent < 96_000 * 3 {
@@ -144,6 +147,7 @@ fn lost_feedback_is_repaired_and_does_not_look_like_lost_audio() {
     assert!(x
         .iter()
         .enumerate()
+        .skip(FadeIn::frames(44_100))
         .all(|(i, f)| counter_frame(f) == Some(i as u64)));
 }
 
@@ -234,10 +238,6 @@ fn silent_apps_never_let_the_console_run_dry() {
         0.0,
         config(SampleRate::Hz48000, LatencyPreset::Normal),
     );
-    s.console
-        .faults
-        .halt_on_underrun
-        .store(true, Ordering::Relaxed);
     sleep(Duration::from_millis(1000));
     let underrun = s.console.observed.underrun_ticks.load(Ordering::Relaxed);
     let (summary, _) = s.finish();
@@ -245,28 +245,58 @@ fn silent_apps_never_let_the_console_run_dry() {
     assert!(summary.playback_frames > 40_000);
 }
 
+/// The console halts in the middle of a performance and is started again on the same queues.
 #[test]
-fn a_silent_console_is_noticed_and_starts_again() {
-    let cfg = EngineConfig {
-        stall_after: Some(Duration::ZERO),
-        ..config(SampleRate::Hz96000, LatencyPreset::Normal)
-    };
+fn a_halted_console_starts_again_without_losing_the_backend() {
+    let cfg = config(SampleRate::Hz96000, LatencyPreset::Normal);
     let console = VirtualConsole::new(Source::Tones, 0.0);
-    for _ in 0..2 {
-        let queues = StreamQueues::new();
-        let stop = Arc::new(AtomicBool::new(false));
-        let mut dev = UsbDevice::open(console.discovered()).unwrap();
-        let session = {
-            let q = Arc::clone(&queues);
-            spawn(move || run_usb_streaming_session(&mut dev, cfg, q, stop))
-        };
-        sleep(Duration::from_millis(700));
-        assert!(!session.is_finished());
-        assert!(queues.stats.capture_frames.load(Ordering::Relaxed) > 40_000);
-        console.faults.stop_input.store(true, Ordering::Relaxed);
-        let err = session.join().unwrap().unwrap_err();
-        assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
+    let queues = StreamQueues::new();
+    let mut dev = UsbDevice::open(console.discovered()).unwrap();
+    for halt in [&console.faults.halt, &console.faults.stop_input] {
+        let before = queues.stats.capture_frames.load(Ordering::Relaxed);
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                sleep(Duration::from_millis(700));
+                halt.store(true, Ordering::Relaxed);
+            });
+            let stop = Arc::new(AtomicBool::new(false));
+            let err = run_usb_streaming_session(&mut dev, cfg, Arc::clone(&queues), stop);
+            assert_eq!(err.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
+        });
+        let after = queues.stats.capture_frames.load(Ordering::Relaxed);
+        assert!(after - before > 40_000, "{before} to {after}");
+        assert!(!queues.playback_running.load(Ordering::Relaxed));
+        // An application goes on playing meanwhile.
+        queues.playback_audio.push_slice(&[[1 << 20; 4]; 1000]);
     }
+    assert_eq!(queues.stats.halts.load(Ordering::Relaxed), 2);
+}
+
+#[test]
+fn a_console_that_never_sends_is_given_up_only_on_request() {
+    let console = VirtualConsole::new(Source::Tones, 0.0);
+    let queues = StreamQueues::new();
+    let mut dev = UsbDevice::open(console.discovered()).unwrap();
+    console.faults.stop_input.store(true, Ordering::Relaxed);
+    let cfg = EngineConfig {
+        silent_after: Some(Duration::from_millis(300)),
+        ..config(SampleRate::Hz48000, LatencyPreset::Normal)
+    };
+    let stop = Arc::new(AtomicBool::new(false));
+    let err = run_usb_streaming_session(&mut dev, cfg, Arc::clone(&queues), stop).unwrap_err();
+    assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
+    assert_eq!(queues.stats.halts.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn a_refused_sample_rate_is_reported_as_such() {
+    let console = VirtualConsole::new(Source::Tones, 0.0);
+    console.faults.only_48k.store(true, Ordering::Relaxed);
+    let mut dev = UsbDevice::open(console.discovered()).unwrap();
+    let cfg = config(SampleRate::Hz96000, LatencyPreset::Normal);
+    let stop = Arc::new(AtomicBool::new(false));
+    let err = run_usb_streaming_session(&mut dev, cfg, StreamQueues::new(), stop).unwrap_err();
+    assert_eq!(err.kind(), std::io::ErrorKind::Unsupported);
 }
 
 #[test]

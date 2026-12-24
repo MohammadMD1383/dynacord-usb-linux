@@ -28,12 +28,12 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use dynacord_proto::SampleRate;
 
 use crate::alsa_loop::AlsaLoopbackBridge;
-use crate::engine::{run_usb_streaming_session, EngineConfig, StreamQueues};
+use crate::engine::{run_usb_streaming_session, EngineConfig, SessionSummary, StreamQueues};
 use crate::health::EventLog;
 use crate::midi_alsa::AlsaMidiBridge;
 use crate::pipewire::PipeWireBridge;
@@ -125,7 +125,7 @@ DOCTOR OPTIONS:
 TEST-TONE OPTIONS:
   --seconds <N>         Duration in seconds (default: 5)
   --freq <HZ>           Base sine frequency for Ch 0 (default: 440)
-  --gain <DB>           Sine amplitude in dBFS (default: -12)
+  --gain <DB>           Sine amplitude in dBFS (default: -30, fades in)
   --wav <FILE>          Save captured audio to a 24-bit multi-channel WAV file
 
 MIDI-MONITOR OPTIONS:
@@ -172,6 +172,10 @@ fn run_daemon(
         EventLog::new(health::default_log_path()),
         Arc::clone(&stop_flag),
     )?;
+    for text in diag::old_copies() {
+        eprintln!("[dynacord-usb] Warning: {text}");
+        service.log.add(health::Kind::Problem, text);
+    }
     let _socket = match service.listen() {
         Ok(s) => Some(s),
         Err(e) if e.kind() == io::ErrorKind::AddrInUse => return Err(e),
@@ -201,11 +205,17 @@ fn run_sessions(
     alsa_pb_dev: &str,
     enable_midi: bool,
     once: bool,
-    stop_flag: &AtomicBool,
+    stop_flag: &Arc<AtomicBool>,
 ) -> io::Result<()> {
     let mut waited_msg_printed = false;
-    // Sessions in a row that ended because the console fell silent.
-    let mut stalls = 0u32;
+    // Kept across sessions: applications stay connected to the MIDI ports.
+    let midi_queues = StreamQueues::new();
+    let mut midi_bridge: Option<AlsaMidiBridge> = None;
+    // Sessions in a row in which the console never sent audio.
+    let mut silent_sessions = 0u32;
+    // A sample rate that this console refused.
+    let mut refused_rate: Option<SampleRate> = None;
+    let mut last_open_error = String::new();
 
     while !stop_flag.load(Ordering::Relaxed) {
         // Before reading the settings, so that a change made from here on restarts the session.
@@ -230,8 +240,9 @@ fn run_sessions(
                     "No Dynacord USB device (0562:03eb) found",
                 ));
             }
+            refused_rate = None;
             if !waited_msg_printed {
-                eprintln!("[dynacord-usb] Waiting for Dynacord PowerMate 3 / CMS 3 (0562:03eb)...");
+                eprintln!("[dynacord-usb] Waiting for Dynacord PowerMate 3 / CMS 3 (0562:03eb). Not found? Switch the mixer off, connect USB, switch it on.");
                 service.set_message("Waiting for the console");
                 waited_msg_printed = true;
             }
@@ -261,8 +272,12 @@ fn run_sessions(
         let mut dev = match UsbDevice::open(info) {
             Ok(d) => d,
             Err(e) => {
-                eprintln!("[dynacord-usb] Open failed: {e}");
-                service.set_message(format!("The console cannot be opened: {e}"));
+                let text = format!("The console cannot be used: {e}");
+                if text != last_open_error {
+                    eprintln!("[dynacord-usb] {text}");
+                }
+                service.set_message(&text);
+                last_open_error = text;
                 if once {
                     return Err(e);
                 }
@@ -272,7 +287,9 @@ fn run_sessions(
         };
 
         let speed = dev.endpoints.speed;
-        let effective_rate = if rate.is_supported(speed) {
+        let effective_rate = if refused_rate == Some(rate) {
+            SampleRate::Hz48000
+        } else if rate.is_supported(speed) {
             rate
         } else {
             eprintln!(
@@ -292,7 +309,23 @@ fn run_sessions(
             }
             None => (quantum, None),
         };
-        let queues = StreamQueues::with_tap(Some(Arc::clone(&service.recorder.tap)));
+        let queues = midi_queues.next_session(Some(Arc::clone(&service.recorder.tap)));
+
+        // Take the console first: if another program has it, no devices must appear.
+        if let Err(e) = dev.claim_all() {
+            let text = format!("The console cannot be used: {e}");
+            if text != last_open_error {
+                eprintln!("[dynacord-usb] {text}");
+            }
+            service.set_message(&text);
+            last_open_error = text;
+            if once {
+                return Err(e);
+            }
+            thread::sleep(Duration::from_secs(2));
+            continue;
+        }
+        last_open_error.clear();
 
         // Start audio backend
         let mut _pw_bridge: Option<PipeWireBridge> = None;
@@ -373,15 +406,17 @@ fn run_sessions(
         }
 
         // Start ALSA Sequencer dual-port MIDI bridge (best-effort if /dev/snd/seq is missing)
-        let mut _midi_bridge: Option<AlsaMidiBridge> = None;
-        if enable_midi && (dev.endpoints.midi_in.is_some() || dev.endpoints.midi_out.is_some()) {
-            match AlsaMidiBridge::start(Arc::clone(&queues), Arc::clone(&service.interrupt)) {
+        if midi_bridge.is_none()
+            && enable_midi
+            && (dev.endpoints.midi_in.is_some() || dev.endpoints.midi_out.is_some())
+        {
+            match AlsaMidiBridge::start(Arc::clone(&midi_queues), Arc::clone(stop_flag)) {
                 Ok(m) => {
                     eprintln!(
                         "[dynacord-usb] ALSA Sequencer MIDI active (client {}): port {} 'DYNACORD USB-MIDI', port {} 'DYNACORD SystemCtrl'",
                         m.client_id, m.port_ids[0], m.port_ids[1]
                     );
-                    _midi_bridge = Some(m);
+                    midi_bridge = Some(m);
                 }
                 Err(e) => {
                     eprintln!("[dynacord-usb] Warning: ALSA Sequencer MIDI unavailable ({e}); continuing with audio only.");
@@ -392,19 +427,14 @@ fn run_sessions(
         let cfg = EngineConfig {
             sample_rate: effective_rate,
             preset,
-            enable_midi: _midi_bridge.is_some(),
+            enable_midi: midi_bridge.is_some(),
             realtime_priority: Some(70),
             priority_mode: settings.priority,
             buffer_ms: settings.buffer_ms,
             repair_clicks: settings.repair,
             heartbeat_ms,
-            // A restart interrupts everything, so do it rarely, and leave a console alone whose
-            // input stays dead: its outputs may still work.
-            stall_after: match stalls {
-                0 => Some(Duration::from_secs(2)),
-                1..=3 => Some(Duration::from_secs(10)),
-                _ => None,
-            },
+            // Leave a console alone whose input stays dead: its outputs may still work.
+            silent_after: (silent_sessions < 3).then_some(Duration::from_secs(2)),
         };
 
         eprintln!(
@@ -425,20 +455,25 @@ fn run_sessions(
             let _ = service.recorder.set_recording(true);
         }
 
-        let interrupt = Arc::clone(&service.interrupt);
-        let res = run_usb_streaming_session(&mut dev, cfg, Arc::clone(&queues), interrupt);
-        let healthy = queues.stats.capture_frames.load(Ordering::Relaxed) > hz as u64 * 60;
+        let res =
+            stream_until_stopped(service, &mut dev, cfg, &queues, console_margin_ms.is_some());
+        let received = queues.stats.capture_frames.load(Ordering::Relaxed) > 0;
         match &res {
-            Err(e) if e.kind() == io::ErrorKind::TimedOut && !healthy => stalls += 1,
-            _ => stalls = 0,
+            Err(e) if e.kind() == io::ErrorKind::TimedOut && !received => silent_sessions += 1,
+            Err(e) if e.kind() == io::ErrorKind::Unsupported && effective_rate == rate => {
+                let text = format!("{e}; using 48000 Hz");
+                eprintln!("[dynacord-usb] {text}");
+                service.log.add(health::Kind::Problem, text);
+                refused_rate = Some(rate);
+            }
+            _ => silent_sessions = 0,
         }
         service.session_ended(match &res {
             Ok(summary) => Ok(summary.disconnected),
             Err(e) => Err(e.to_string()),
         });
 
-        // Drop PipeWire / ALSA / MIDI bridges cleanly before waiting for replug
-        drop(_midi_bridge);
+        // Drop the PipeWire / ALSA bridges cleanly before waiting for replug
         drop(_pw_bridge);
         drop(_alsa_bridge);
         if backend != AudioBackendKind::None {
@@ -482,6 +517,56 @@ fn run_sessions(
     }
 
     Ok(())
+}
+
+/// One connection to the console. A console that halts is started again at once, while the audio and
+/// MIDI devices stay, so that a recording application keeps its connections.
+fn stream_until_stopped(
+    service: &Service,
+    dev: &mut UsbDevice,
+    mut cfg: EngineConfig,
+    queues: &Arc<StreamQueues>,
+    console_clock: bool,
+) -> io::Result<SessionSummary> {
+    /// Pauses in ms after halts in quick succession.
+    const PAUSE_MS: [u64; 6] = [120, 500, 1000, 2000, 5000, 10_000];
+    let hz = cfg.sample_rate.as_u32();
+    let mut halts = 0usize;
+    loop {
+        let started = Instant::now();
+        let interrupt = Arc::clone(&service.interrupt);
+        let res = run_usb_streaming_session(dev, cfg, Arc::clone(queues), interrupt);
+        let received = queues.stats.capture_frames.load(Ordering::Relaxed) > 0;
+        match &res {
+            Err(e) if e.kind() == io::ErrorKind::TimedOut && received => {
+                if started.elapsed() > Duration::from_secs(60) {
+                    halts = 0;
+                }
+                let mut pause = PAUSE_MS[halts.min(PAUSE_MS.len() - 1)];
+                if console_clock {
+                    // Everything that plays through the console's clock stands still meanwhile.
+                    pause = pause.min(1000);
+                }
+                halts += 1;
+                eprintln!("[dynacord-usb] {e}; starting it again");
+                let until = Instant::now() + Duration::from_millis(pause);
+                while Instant::now() < until {
+                    if service.interrupt.load(Ordering::Relaxed)
+                        || queues.backend_failed.load(Ordering::Relaxed)
+                    {
+                        return res;
+                    }
+                    thread::sleep(Duration::from_millis(20));
+                }
+                // The console worked before, so it must come back.
+                cfg.silent_after = Some(Duration::from_secs(1));
+                service
+                    .recorder
+                    .session_starts(hz, dev.endpoints.speed.channels());
+            }
+            _ => return res,
+        }
+    }
 }
 
 fn run_config(settings: Settings, changes: &[(String, String)]) -> io::Result<()> {
@@ -544,7 +629,7 @@ fn main() -> ExitCode {
     let mut wav_path: Option<PathBuf> = None;
     let mut seconds: Option<u64> = None;
     let mut freq: f32 = 440.0;
-    let mut gain_db: f32 = -12.0;
+    let mut gain_db: f32 = -30.0;
     let mut send_test_note = false;
     let mut soft_reset = false;
 

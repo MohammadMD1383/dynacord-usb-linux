@@ -27,7 +27,7 @@ use dynacord_proto::pcm24::{
 };
 use dynacord_proto::{BusSpeed, LatencyPreset, SampleRate};
 
-use crate::capture::{CaptureFilter, LossDetector};
+use crate::capture::{CaptureFilter, FadeIn, LossDetector};
 use crate::priority::{acquire_realtime, request_for_current_thread, PriorityMode, Realtime};
 use crate::ringbuf::{AudioRing, MidiByteRing};
 use crate::usbdevfs::{
@@ -42,9 +42,9 @@ pub struct StreamQueues {
     /// Playback audio frames from Host -> Dynacord (`USB 1, USB 2, USB 3, USB 4`).
     pub playback_audio: AudioRing,
     /// MIDI IN byte queues: `[0]` = `DYNACORD USB-MIDI`, `[1]` = `DYNACORD SystemCtrl`.
-    pub midi_in: [MidiByteRing; 2],
+    pub midi_in: Arc<[MidiByteRing; 2]>,
     /// MIDI OUT byte queues: `[0]` = `DYNACORD USB-MIDI`, `[1]` = `DYNACORD SystemCtrl`.
-    pub midi_out: [MidiByteRing; 2],
+    pub midi_out: Arc<[MidiByteRing; 2]>,
     /// Live streaming telemetry counters.
     pub stats: StreamStatsAtomic,
     /// Frames the backend wants queued before playback starts (0 = start immediately).
@@ -116,6 +116,29 @@ impl StreamQueues {
     }
 
     pub fn with_tap(tap: Option<Arc<AudioRing>>) -> Arc<Self> {
+        let rings = || {
+            Arc::new([
+                MidiByteRing::with_capacity(65536),
+                MidiByteRing::with_capacity(65536),
+            ])
+        };
+        Self::with_midi(tap, rings(), rings())
+    }
+
+    /// Fresh audio queues that share the MIDI queues of `self`, so that the MIDI ports and what is
+    /// connected to them survive when the console is switched off and on.
+    pub fn next_session(&self, tap: Option<Arc<AudioRing>>) -> Arc<Self> {
+        for ring in self.midi_out.iter() {
+            ring.clear_consumer(); // do not play what was sent while the console was away
+        }
+        Self::with_midi(tap, Arc::clone(&self.midi_in), Arc::clone(&self.midi_out))
+    }
+
+    fn with_midi(
+        tap: Option<Arc<AudioRing>>,
+        midi_in: Arc<[MidiByteRing; 2]>,
+        midi_out: Arc<[MidiByteRing; 2]>,
+    ) -> Arc<Self> {
         Arc::new(Self {
             tap,
             levels: Default::default(),
@@ -131,14 +154,8 @@ impl StreamQueues {
             // latency: the backend regulates the actual fill level.
             capture_audio: AudioRing::with_capacity(32768),
             playback_audio: AudioRing::with_capacity(32768),
-            midi_in: [
-                MidiByteRing::with_capacity(65536),
-                MidiByteRing::with_capacity(65536),
-            ],
-            midi_out: [
-                MidiByteRing::with_capacity(65536),
-                MidiByteRing::with_capacity(65536),
-            ],
+            midi_in,
+            midi_out,
             stats: StreamStatsAtomic::default(),
             playback_prefill: AtomicUsize::new(0),
             playback_running: AtomicBool::new(false),
@@ -155,10 +172,26 @@ impl StreamQueues {
         self.epoch.elapsed().as_nanos() as u64
     }
 
-    fn reset_for_session(&self, urb_frames: usize) {
+    /// Prepares for a new stream, also when the backend carries on from the previous one. Returns
+    /// the value from which both frame counters go on: they must start equal, because their distance
+    /// is the delay, and never go back.
+    fn reset_for_session(&self, urb_frames: usize) -> u64 {
+        let s = &self.stats;
+        let base = s
+            .capture_frames
+            .load(Ordering::Relaxed)
+            .max(s.playback_frames.load(Ordering::Relaxed));
+        if base > 0 {
+            self.playback_running.store(false, Ordering::Release);
+            let old = self.playback_audio.available_read();
+            self.playback_audio.skip_consumer(old);
+        }
+        s.capture_frames.store(base, Ordering::Relaxed);
+        s.playback_frames.store(base, Ordering::Relaxed);
         self.urb_frames.store(urb_frames, Ordering::Release);
         self.playback_pop_ns.store(self.now_ns(), Ordering::Release);
         self.capture_push_ns.store(self.now_ns(), Ordering::Release);
+        base
     }
 }
 
@@ -256,6 +289,8 @@ pub struct StreamStatsAtomic {
     pub capture_rebuffers: AtomicU64,
     /// Times the USB playback queue ran dry because this program was not scheduled in time.
     pub dropouts: AtomicU64,
+    /// Times the console stopped by itself, see [`EngineConfig::silent_after`].
+    pub halts: AtomicU64,
     /// Measured console clock offset against the audio server, in ppm (`i64` bits).
     pub capture_ppm: AtomicU64,
     /// Input frames the console lost because this program did not fetch them in time.
@@ -266,6 +301,9 @@ pub struct StreamStatsAtomic {
 
 /// USB audio queued in each direction when realtime priority is not available.
 const NON_REALTIME_QUEUE_MS: usize = 24;
+/// The same with realtime priority and the default preset. The console stops completely when its
+/// output runs dry, so 9 ms as on Windows is too close. A shorter preset is the user's decision.
+const REALTIME_QUEUE_MS: usize = 15;
 
 /// Configuration for a streaming session.
 #[derive(Debug, Clone, Copy)]
@@ -280,9 +318,12 @@ pub struct EngineConfig {
     pub buffer_ms: Option<u32>,
     /// Transfer length in ms if it must differ from the preset's.
     pub heartbeat_ms: Option<u32>,
-    /// Give up with `ErrorKind::TimedOut` if the console stops sending or taking audio without an
-    /// error, but not before the session has reached this age. `None` = carry on regardless.
-    pub stall_after: Option<Duration>,
+    /// End with `ErrorKind::TimedOut` if the console has not sent any audio by then. `None` = carry
+    /// on, because its outputs may still work.
+    ///
+    /// A console that did send audio and then stops, without reporting an error, has halted its
+    /// outputs as well. That ends the session in any case.
+    pub silent_after: Option<Duration>,
     /// Repair the samples counted in [`StreamStatsAtomic::clicks`].
     pub repair_clicks: bool,
 }
@@ -298,7 +339,7 @@ impl Default for EngineConfig {
             buffer_ms: None,
             heartbeat_ms: None,
             repair_clicks: true,
-            stall_after: None,
+            silent_after: None,
         }
     }
 }
@@ -359,6 +400,7 @@ pub fn run_usb_streaming_session(
     // enough transfers queued in the kernel to ride that out. Plain desktops must work as they are.
     let queue_ms = match cfg.buffer_ms {
         Some(ms) => ms as usize,
+        None if realtime && cfg.preset == LatencyPreset::Normal => REALTIME_QUEUE_MS,
         None if realtime => 0,
         None => NON_REALTIME_QUEUE_MS,
     };
@@ -519,7 +561,7 @@ pub fn run_usb_streaming_session(
     let mut bulk_residual_len = 0usize;
 
     let urb_nominal_frames = cfg.sample_rate.as_u32() as usize * hb_ms as usize / 1000;
-    queues.reset_for_session(urb_nominal_frames);
+    let first_frame = queues.reset_for_session(urb_nominal_frames);
     queues
         .usb_queue_frames
         .store(urb_nominal_frames * out_urb_count, Ordering::Relaxed);
@@ -561,11 +603,13 @@ pub fn run_usb_streaming_session(
     };
 
     let mut filter = CaptureFilter::new(cfg.repair_clicks && speed == BusSpeed::HighSpeed);
+    let mut fade_in = FadeIn::new(cfg.sample_rate.as_u32());
     let mut deliver = |frames: &mut [[i32; 4]]| {
         let clicks = filter.process(frames);
         if clicks > 0 {
             queues.stats.clicks.fetch_add(clicks, Ordering::Relaxed);
         }
+        fade_in.process(frames);
         queues.levels[0].note(frames);
         queues.capture_audio.push_slice(frames);
         if let Some(tap) = &queues.tap {
@@ -574,8 +618,8 @@ pub fn run_usb_streaming_session(
     };
     let mut loss = LossDetector::new(cfg.sample_rate.as_u32());
     let mut last_bad_feedback = [0u8; 4];
-    let mut total_playback_frames: u64 = 0;
-    let mut total_capture_frames: u64 = 0;
+    let mut total_playback_frames = first_frame;
+    let mut total_capture_frames = first_frame;
     let mut capture_urb_errors: u64 = 0;
     let mut playback_urb_errors: u64 = 0;
     let mut midi_in_bytes = [0u64; 2];
@@ -703,7 +747,9 @@ pub fn run_usb_streaming_session(
     let started = Instant::now();
     let mut health_checked = false;
     let (mut last_in, mut last_out) = (started, started);
-    let mut frames_at_last_check = 0u64;
+    let mut frames_at_last_check = first_frame;
+    // Feedback packets in a row that arrived without an error and without content.
+    let mut empty_feedback = 0u32;
 
     if !realtime && cfg.priority_mode == PriorityMode::Always {
         request_for_current_thread(
@@ -720,7 +766,7 @@ pub fn run_usb_streaming_session(
         }
         if !health_checked && started.elapsed() >= Duration::from_secs(2) {
             health_checked = true;
-            if total_capture_frames == 0 {
+            if total_capture_frames == first_frame {
                 eprintln!(
                     "[dynacord-usb] Warning: no capture data received from the device after 2 s"
                 );
@@ -780,6 +826,7 @@ pub fn run_usb_streaming_session(
 
         // Reap all currently completed URBs
         let mut out_completed = 0usize;
+        let mut ran_dry = false;
         let mut in_completed = 0usize;
         loop {
             let reaped = match reap_urb_nonblocking(fd) {
@@ -805,6 +852,10 @@ pub fn run_usb_streaming_session(
                                 let d = urb.iso_descs()[p];
                                 let stride = d.length as usize;
                                 let actual = (d.actual_length as usize).min(stride);
+                                if d.status == 0 {
+                                    empty_feedback =
+                                        if actual == 0 { empty_feedback + 1 } else { 0 };
+                                }
                                 if d.status == 0 && actual > 0 && off + actual <= urb.buffer.len() {
                                     let bad_before = feedback.stats.invalid_packets;
                                     feedback.ingest_packet(&urb.buffer[off..off + actual]);
@@ -943,6 +994,8 @@ pub fn run_usb_streaming_session(
                                 break;
                             }
                             capture_error_streak += 1;
+                            // The rest of a block that began in an earlier transfer is gone.
+                            bulk_residual_len = 0;
                             loss.suspect();
                         }
 
@@ -964,6 +1017,10 @@ pub fn run_usb_streaming_session(
                         urb.in_flight = false;
                         out_completed += 1;
                         let st = urb.urb_ref().status;
+                        let skipped = (-libc::EXDEV) as u32;
+                        ran_dry |= urb.iso_descs()[..out_pkts_per_urb]
+                            .iter()
+                            .any(|d| d.status == skipped);
                         if st != 0 {
                             playback_urb_errors += 1;
                             queues
@@ -1085,33 +1142,9 @@ pub fn run_usb_streaming_session(
                 }
             }
         }
-        // The real console can fall silent without reporting anything, for example after its input
-        // ran dry. Judged after collecting all transfers, so that our own delay does not count.
-        let now = Instant::now();
-        if total_capture_frames != frames_at_last_check {
-            frames_at_last_check = total_capture_frames;
-            last_in = now;
-        }
-        if out_completed > 0 {
-            last_out = now;
-        }
-        const STALL: Duration = Duration::from_millis(500);
-        if cfg.stall_after.is_some_and(|t| now - started >= t)
-            && (now - last_in >= STALL || now - last_out >= STALL)
-        {
-            let what = if now - last_out >= STALL {
-                "taking"
-            } else {
-                "sending"
-            };
-            fatal_error = Some(io::Error::new(
-                io::ErrorKind::TimedOut,
-                format!("the console stopped {what} audio, starting it again"),
-            ));
-            break;
-        }
-        // Every queued playback transfer finished before we woke up: the console ran dry.
-        if out_completed >= out_urb_count {
+        // Every queued playback transfer finished before we woke up, or the kernel had to skip a
+        // packet: the console ran dry.
+        if out_completed >= out_urb_count || ran_dry {
             dropouts += 1;
             queues.stats.dropouts.fetch_add(1, Ordering::Relaxed);
             if dropouts == 3 && !realtime && cfg.priority_mode == PriorityMode::Ask {
@@ -1121,11 +1154,52 @@ pub fn run_usb_streaming_session(
                 );
             }
         }
+        // After running dry the real console stops without reporting anything: input and feedback
+        // end, and what it receives is lost, until its alternate setting is selected again. Judged
+        // after collecting all transfers, so that our own delay does not count.
+        let now = Instant::now();
+        if total_capture_frames != frames_at_last_check {
+            frames_at_last_check = total_capture_frames;
+            last_in = now;
+        }
+        if out_completed > 0 {
+            last_out = now;
+        }
+        const STALL: Duration = Duration::from_millis(500);
+        const EMPTY_FEEDBACK: u32 = 100; // one packet per ms
+        let halted = feedback.stats.valid_packets > 0 && empty_feedback >= EMPTY_FEEDBACK
+            || total_capture_frames > first_frame && now - last_in >= STALL
+            || now - last_out >= STALL;
+        let silent = total_capture_frames == first_frame
+            && cfg.silent_after.is_some_and(|t| now - started >= t);
+        if halted || silent {
+            if halted {
+                queues.stats.halts.fetch_add(1, Ordering::Relaxed);
+                if !realtime && cfg.priority_mode == PriorityMode::Ask {
+                    request_for_current_thread(
+                        cfg.realtime_priority.unwrap_or(70),
+                        "The computer was too busy and the console stopped",
+                    );
+                }
+            }
+            fatal_error = Some(io::Error::new(
+                io::ErrorKind::TimedOut,
+                if halted {
+                    "the console stopped sending audio"
+                } else {
+                    "the console sends no audio"
+                },
+            ));
+            break;
+        }
         if consecutive_fatal_errors > 64 || capture_error_streak > 64 {
             fatal_error = Some(io::Error::other("too many consecutive USB transfer errors"));
             break;
         }
     }
+
+    // Let the backend build a new cushion if the stream goes on.
+    queues.playback_running.store(false, Ordering::Release);
 
     // Clean teardown: discard & reap all in-flight URBs, then return interfaces to Alt Setting 0
     cancel_and_drain_urblist(

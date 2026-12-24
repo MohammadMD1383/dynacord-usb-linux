@@ -95,8 +95,14 @@ pub struct Faults {
     pub fail_capture_urbs: AtomicU32,
     /// End this many capture transfers early, in the middle of a block.
     pub short_capture_urbs: AtomicU32,
-    /// Stop streaming for good when the playback queue runs dry, as reported for a real console.
-    pub halt_on_underrun: AtomicBool,
+    /// Carry on when the playback queue runs dry. A real console halts: input stops in the middle of
+    /// a transfer, feedback packets are empty, and playback is swallowed, all without an error,
+    /// until an alternate setting is selected.
+    pub survive_underrun: AtomicBool,
+    /// Halt now, as after an underrun.
+    pub halt: AtomicBool,
+    /// Accept no sample rate but 48 kHz.
+    pub only_48k: AtomicBool,
     /// Send no more input until the stream is restarted, without any error.
     pub stop_input: AtomicBool,
     /// Milliseconds for which the console disappears from the bus.
@@ -396,9 +402,7 @@ impl VirtualConsole {
     }
 
     fn tick(&self, st: &mut State) {
-        if st.halted {
-            return;
-        }
+        st.halted |= self.faults.halt.swap(false, Ordering::Relaxed);
         let armed = st.input_select & 0x30 == 0x30;
         if st.clock_start.is_none() && armed && !st.audio_in.is_empty() {
             st.clock_start = Some(st.ticks);
@@ -407,7 +411,7 @@ impl VirtualConsole {
             let secs = (st.ticks - start) as f64 * TICK_NS as f64 * 1e-9;
             st.frames = (secs * st.rate as f64 * (1.0 + self.ppm * 1e-6)) as u64;
             st.input_stopped |= self.faults.stop_input.swap(false, Ordering::Relaxed);
-            if !st.input_stopped {
+            if !st.input_stopped && !st.halted {
                 self.capture(st);
             }
         }
@@ -475,9 +479,7 @@ impl VirtualConsole {
         let Some(p) = st.audio_out.front_mut() else {
             if st.out_started {
                 self.observed.underrun_ticks.fetch_add(1, Ordering::Relaxed);
-                if self.faults.halt_on_underrun.load(Ordering::Relaxed) {
-                    st.halted = true;
-                }
+                st.halted |= !self.faults.survive_underrun.load(Ordering::Relaxed);
             }
             return;
         };
@@ -503,6 +505,9 @@ impl VirtualConsole {
             let frame: [i32; 4] = std::array::from_fn(|c| {
                 i32::from_le_bytes([0, f[c * 3], f[c * 3 + 1], f[c * 3 + 2]])
             });
+            if st.halted {
+                continue;
+            }
             if self.source == Source::Loopback && st.loopback.len() < 1 << 16 {
                 st.loopback.push_back(frame);
             }
@@ -537,7 +542,10 @@ impl VirtualConsole {
         let packets = unsafe {
             let urb = &mut *p.urb.0;
             let desc = &mut *sys::iso_desc_ptr(p.urb.0).add(p.done);
-            if lost {
+            if st.halted {
+                desc.actual_length = 0;
+                desc.status = 0;
+            } else if lost {
                 desc.actual_length = 0;
                 desc.status = (-libc::EPROTO) as c_uint;
             } else {
@@ -771,7 +779,8 @@ impl VirtualConsole {
                 let mut b = [0u8; 4];
                 std::ptr::copy_nonoverlapping(c.data as *const u8, b.as_mut_ptr(), 3);
                 let hz = u32::from_le_bytes(b);
-                if ![44_100, 48_000, 88_200, 96_000].contains(&hz) {
+                let only_48k = self.faults.only_48k.load(Ordering::Relaxed);
+                if ![44_100, 48_000, 88_200, 96_000].contains(&hz) || only_48k && hz != 48_000 {
                     return Err(errno(libc::EPIPE));
                 }
                 st.rate = hz;

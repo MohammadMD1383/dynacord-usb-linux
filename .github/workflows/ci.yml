@@ -26,8 +26,8 @@ jobs:
             os: ubuntu-24.04
             deb_arch: amd64
             tar_suffix: linux-x86_64
-          - label: Ubuntu 24.04 ARM64 (aarch64)
-            os: ubuntu-24.04-arm
+          - label: Ubuntu 22.04 ARM64 (aarch64)
+            os: ubuntu-22.04-arm
             deb_arch: arm64
             tar_suffix: linux-aarch64
 

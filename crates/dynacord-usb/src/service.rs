@@ -79,6 +79,8 @@ impl Meter {
 struct Counters {
     /// The computer was too late for the USB playback.
     dropouts: u64,
+    /// The console stopped by itself.
+    halts: u64,
     capture_lost: u64,
     usb_errors: u64,
     clicks: u64,
@@ -93,6 +95,7 @@ impl Counters {
         let s = &q.stats;
         Self {
             dropouts: get(&s.dropouts),
+            halts: get(&s.halts),
             capture_lost: get(&s.capture_lost),
             usb_errors: get(&s.capture_urb_errors) + get(&s.playback_urb_errors),
             clicks: get(&s.clicks),
@@ -104,6 +107,7 @@ impl Counters {
     fn zip(self, o: Self, f: impl Fn(u64, u64) -> u64) -> Self {
         Self {
             dropouts: f(self.dropouts, o.dropouts),
+            halts: f(self.halts, o.halts),
             capture_lost: f(self.capture_lost, o.capture_lost),
             usb_errors: f(self.usb_errors, o.usb_errors),
             clicks: f(self.clicks, o.clicks),
@@ -281,7 +285,7 @@ impl Service {
             inner.pending = inner.pending.zip(audible, |a, b| a + b);
             inner.log_at.get_or_insert(now + GROUP);
             // Repaired clicks are harmless; everything else was audible.
-            if audible.dropouts + audible.capture_lost + audible.usb_errors > 0 {
+            if audible.dropouts + audible.halts + audible.capture_lost + audible.usb_errors > 0 {
                 inner.last_problem = Some(now);
                 inner.clean_since = Some(now);
             }
@@ -302,6 +306,15 @@ impl Service {
                 format!(
                     "Output dropout: the computer was too busy ({}x)",
                     p.dropouts
+                ),
+            );
+        }
+        if p.halts > 0 {
+            self.log.add(
+                Kind::Problem,
+                format!(
+                    "The console stopped, probably because audio reached it too late, and was started again ({}x)",
+                    p.halts
                 ),
             );
         }
@@ -348,7 +361,7 @@ impl Service {
         let recorder = self.recorder.to_json();
         let inner = self.inner.lock().unwrap();
         let t = inner.totals;
-        let problems = t.dropouts + t.capture_lost.min(1) + t.usb_errors;
+        let problems = t.dropouts + t.halts + t.capture_lost.min(1) + t.usb_errors;
         let mut v = json!({
             "ok": true,
             "version": env!("CARGO_PKG_VERSION"),
@@ -357,6 +370,7 @@ impl Service {
             "virtual": virtual_usb::installed().is_some(),
             "health": {
                 "dropouts": t.dropouts,
+                "halts": t.halts,
                 "lost_input_samples": t.capture_lost,
                 "usb_errors": t.usb_errors,
                 "clicks": t.clicks,
@@ -406,6 +420,11 @@ impl Service {
         );
         for e in self.log.since(0) {
             out += &e.to_line();
+            out.push('\n');
+        }
+        out += "\nUSB devices from Dynacord\n";
+        for d in crate::usbdevfs::list_vendor_devices() {
+            out += &d;
             out.push('\n');
         }
         out
@@ -478,8 +497,13 @@ impl Service {
                     virtual_usb::installed().ok_or("Only the virtual console has faults")?;
                 let f = &console.faults;
                 let n = req["n"].as_u64().unwrap_or(0) as u32;
-                if text("kind") == "stop-input" {
-                    f.stop_input.store(true, Ordering::Relaxed);
+                let switch = match text("kind") {
+                    "stop-input" => Some(&f.stop_input),
+                    "halt" => Some(&f.halt),
+                    _ => None,
+                };
+                if let Some(s) = switch {
+                    s.store(true, Ordering::Relaxed);
                     return done;
                 }
                 let which = match text("kind") {
@@ -503,7 +527,7 @@ impl Service {
         if UnixStream::connect(&path).is_ok() {
             return Err(io::Error::new(
                 io::ErrorKind::AddrInUse,
-                "The driver is already running (see `dynacord-usb status`)",
+                "The driver is already running, usually as the background service. Use that one, or stop it first: systemctl --user stop dynacord-usb",
             ));
         }
         if let Some(dir) = path.parent() {

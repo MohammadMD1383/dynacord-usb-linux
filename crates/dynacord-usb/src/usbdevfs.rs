@@ -192,6 +192,44 @@ fn read_sysfs_trimmed(dir: &Path, file: &str) -> Option<String> {
         .map(|s| s.trim().to_string())
 }
 
+/// Every USB device of the manufacturer, for people who own another model.
+pub fn list_vendor_devices() -> Vec<String> {
+    let Ok(dir) = fs::read_dir("/sys/bus/usb/devices") else {
+        return Vec::new();
+    };
+    let vendor = format!("{VID_DYNACORD:04x}");
+    dir.flatten()
+        .map(|e| e.path())
+        .filter(|p| read_sysfs_trimmed(p, "idVendor").as_deref() == Some(vendor.as_str()))
+        .map(|p| {
+            let get = |name| read_sysfs_trimmed(&p, name).unwrap_or_default();
+            format!(
+                "{vendor}:{} {} {} (version {}, {} Mbps)",
+                get("idProduct"),
+                get("manufacturer"),
+                get("product"),
+                get("bcdDevice"),
+                get("speed")
+            )
+        })
+        .collect()
+}
+
+/// Newer consoles (CMS 600-3 with HW:03) follow the USB audio standard.
+fn is_class_compliant(descriptors: &[u8]) -> bool {
+    const INTERFACE: u8 = 4;
+    const CLASS_AUDIO: u8 = 1;
+    let mut rest = descriptors;
+    while rest.len() >= 2 && rest[0] >= 2 && rest.len() >= rest[0] as usize {
+        let (d, next) = rest.split_at(rest[0] as usize);
+        if d[1] == INTERFACE && d.len() >= 9 && d[2] == 0 {
+            return d[5] == CLASS_AUDIO;
+        }
+        rest = next;
+    }
+    false
+}
+
 /// Scan `/sys/bus/usb/devices` for connected Dynacord `0562:03eb` interfaces.
 pub fn find_dynacord_devices() -> io::Result<Vec<DiscoveredDevice>> {
     if let Some(console) = virtual_usb::installed() {
@@ -289,6 +327,12 @@ pub struct UsbDevice {
 impl UsbDevice {
     /// Open the discovered Dynacord device, read descriptors, verify speed, and resolve endpoints.
     pub fn open(mut info: DiscoveredDevice) -> io::Result<Self> {
+        if is_class_compliant(&info.raw_descriptors) {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "Linux supports this mixer directly. Remove dynacord-usb and connect the mixer again",
+            ));
+        }
         let c_path = CString::new(info.dev_node.to_string_lossy().as_bytes())
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "invalid USB device path"))?;
 
@@ -302,7 +346,7 @@ impl UsbDevice {
                 return Err(io::Error::new(
                     io::ErrorKind::PermissionDenied,
                     format!(
-                        "Permission denied opening {}. Install packaging/60-dynacord-usb.rules (and replug the device) or run with appropriate USB permissions.",
+                        "no permission to open {}. Switch the mixer off, connect USB, switch it on. If that does not help, the udev rule is missing: install the package again, or packaging/60-dynacord-usb.rules",
                         info.dev_node.display()
                     ),
                 ));
@@ -442,14 +486,29 @@ impl UsbDevice {
         Ok(())
     }
 
+    /// Claim the audio/MIDI interfaces. Fails with `AddrInUse` if another program has them.
+    pub fn claim_all(&mut self) -> io::Result<()> {
+        let eps = self.endpoints;
+        self.set_configuration(eps.configuration_value)?;
+        for ifno in [eps.out_interface, eps.in_interface] {
+            self.disconnect_and_claim(ifno).map_err(|e| {
+                if e.raw_os_error() != Some(libc::EBUSY) {
+                    return e;
+                }
+                io::Error::new(
+                    io::ErrorKind::AddrInUse,
+                    "another program is using the mixer, usually the background service. \
+                     Stop it first: systemctl --user stop dynacord-usb",
+                )
+            })?;
+        }
+        Ok(())
+    }
+
     /// Claim and activate the resolved audio/MIDI interfaces & alt settings.
     pub fn configure_and_claim_all(&mut self) -> io::Result<()> {
         let eps = self.endpoints;
-        self.set_configuration(eps.configuration_value)?;
-        self.disconnect_and_claim(eps.out_interface)?;
-        if eps.in_interface != eps.out_interface {
-            self.disconnect_and_claim(eps.in_interface)?;
-        }
+        self.claim_all()?;
         self.set_interface(eps.out_interface, eps.out_alt_setting)?;
         if eps.in_interface != eps.out_interface || eps.in_alt_setting != eps.out_alt_setting {
             self.set_interface(eps.in_interface, eps.in_alt_setting)?;
@@ -472,14 +531,25 @@ impl UsbDevice {
     /// before arming. The in-tree Linux driver for the sibling TASCAM US-144MKII does the same.
     pub fn prepare_streaming(&self, rate: dynacord_proto::SampleRate) -> io::Result<()> {
         self.init_internal_clock()?;
-        self.set_sample_rate(rate)?;
+        self.set_sample_rate(rate)
+            .map_err(|e| match e.raw_os_error() {
+                Some(libc::EPIPE) => io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    format!("the console does not accept {} Hz", rate.as_u32()),
+                ),
+                _ => e,
+            })?;
         let in_ep = self.endpoints.audio_in.address;
         if let Ok(hz) = self.get_endpoint_sample_rate(in_ep) {
             if hz != rate.as_u32() {
-                eprintln!(
-                    "[dynacord-usb] Warning: device reports {hz} Hz after requesting {} Hz",
+                let text = format!(
+                    "the console runs at {hz} Hz instead of {} Hz",
                     rate.as_u32()
                 );
+                if rate != dynacord_proto::SampleRate::Hz48000 {
+                    return Err(io::Error::new(io::ErrorKind::Unsupported, text));
+                }
+                eprintln!("[dynacord-usb] Warning: {text}");
             }
         }
         if self.endpoints.speed == BusSpeed::HighSpeed {
@@ -975,6 +1045,16 @@ pub fn reap_urb_blocking(fd: RawFd) -> io::Result<Option<(UrbKind, usize)>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_class_compliant_console_is_left_to_linux() {
+        let mut d = virtual_usb::REAL_DESCRIPTORS.to_vec();
+        assert!(!is_class_compliant(&d));
+        let i = d.windows(3).position(|w| w == [9, 4, 0]).unwrap();
+        d[i + 5] = 1;
+        assert!(is_class_compliant(&d));
+        assert!(!is_class_compliant(&d[..i + 3]), "cut off");
+    }
 
     #[test]
     #[cfg(target_arch = "x86_64")]

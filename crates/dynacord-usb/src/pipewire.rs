@@ -264,6 +264,7 @@ extern "C" fn on_pw_playback(
         };
         PlaybackStep {
             pad_frames,
+            drop_block: false,
             speed: 1.0,
         }
     } else {
@@ -283,6 +284,9 @@ extern "C" fn on_pw_playback(
         )
     };
 
+    if step.drop_block {
+        return step.speed;
+    }
     if step.pad_frames > 0 {
         q.stats.playback_rebuffers.fetch_add(1, Ordering::Relaxed);
     }
@@ -505,6 +509,70 @@ mod live_tests {
         sleep(Duration::from_millis(1500));
         unsafe { libc::kill(child.id() as i32, libc::SIGINT) };
         child.wait().unwrap();
+    }
+
+    /// PipeWire tells the driver how many frames it wants, and that differs from the driver's own
+    /// block size as soon as an application asks for longer blocks.
+    #[test]
+    #[ignore = "needs a running PipeWire session"]
+    fn long_blocks_have_no_holes() {
+        let queues = StreamQueues::new();
+        queues.urb_frames.store(144, Ordering::Release);
+        let stop = Arc::new(AtomicBool::new(false));
+        let bridge = PipeWireBridge::start(
+            BusSpeed::HighSpeed,
+            SampleRate::Hz48000,
+            256,
+            false,
+            None,
+            Arc::clone(&queues),
+        )
+        .unwrap();
+        let sim = {
+            let (q, s) = (Arc::clone(&queues), Arc::clone(&stop));
+            std::thread::spawn(move || console(&q, &s, &Mutex::new(Vec::new())))
+        };
+        sleep(Duration::from_secs(1));
+        let raw = std::env::temp_dir().join(format!("dynacord_holes_{}.raw", std::process::id()));
+        let mut failures = Vec::new();
+        let force = |block: usize| {
+            let status = Command::new("pw-metadata")
+                .args(["-n", "settings", "0", "clock.force-quantum"])
+                .arg(block.to_string())
+                .stdout(Stdio::null())
+                .status()
+                .expect("pw-metadata");
+            assert!(status.success());
+        };
+        for block in [256, 1024, 2048] {
+            force(block);
+            let mut child = Command::new("pw-cat")
+                .args(["--record", "--target", "dynacord_usb_capture_4ch"])
+                .args(["--format", "s16", "--rate", "48000", "--channels", "4"])
+                .arg(&raw)
+                .stdout(Stdio::null())
+                .spawn()
+                .expect("pw-cat");
+            sleep(Duration::from_secs(3));
+            let used = queues.backend_block.load(Ordering::Relaxed);
+            unsafe { libc::kill(child.id() as i32, libc::SIGINT) };
+            child.wait().unwrap();
+            // Four tones are never all zero for long.
+            let bytes = std::fs::read(&raw).unwrap();
+            let x = &bytes[(bytes.len() / 2) & !7..];
+            let silent = x.chunks_exact(8).filter(|f| **f == [0; 8]).count();
+            let percent = silent as f64 * 800.0 / x.len() as f64;
+            println!("block {block}: driver delivers {used}, {percent:.1} % silent");
+            if percent > 0.1 || used < block {
+                failures.push(block);
+            }
+        }
+        force(0);
+        let _ = std::fs::remove_file(&raw);
+        stop.store(true, Ordering::Relaxed);
+        sim.join().unwrap();
+        drop(bridge);
+        assert!(failures.is_empty(), "{failures:?}");
     }
 
     #[test]

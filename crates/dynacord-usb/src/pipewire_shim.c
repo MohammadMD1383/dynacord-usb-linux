@@ -8,6 +8,7 @@
 #include <spa/node/io.h>
 #include <spa/param/audio/format-utils.h>
 #include <spa/param/latency-utils.h>
+#include <spa/param/props.h>
 #include <spa/pod/builder.h>
 
 #include <dlfcn.h>
@@ -63,6 +64,7 @@ struct dynacord_pw_ctx {
     struct spa_io_rate_match *capture_rate;  /* resampler control areas, owned by PipeWire */
     struct spa_io_rate_match *playback_rate;
     int stopping;
+    struct spa_source *volume_event;
     struct pw_context *split_context; /* hosts the per-channel devices; NULL when disabled */
     int split_wanted;
     int split_loaded;
@@ -303,15 +305,16 @@ static void load_split_device(struct dynacord_pw_ctx *ctx, const struct split_de
     snprintf(device, sizeof(device),
              "media.class = Audio/%s node.name = \"%s\" node.description = \"%s\" "
              "node.nick = \"%s\" priority.session = %d device.icon-name = audio-card-usb "
-             "audio.position = [ %s ]",
+             "node.want-driver = true audio.position = [ %s ]",
              is_source ? "Source" : "Sink", d->name, d->description, d->description,
              d->priority, pos);
     /* Passive: an unused device must not keep the graph running. */
     snprintf(link, sizeof(link),
+             "media.class = Stream/%s/Audio/Internal "
              "node.name = \"%s.link\" node.description = \"%s\" target.object = \"%s\" "
              "node.target = \"%s\" stream.dont-remix = true node.passive = true "
-             "node.dont-reconnect = true audio.position = [ %s ]",
-             d->name, d->description, target, target, raw_pos);
+             "node.dont-reconnect = true node.want-driver = true audio.position = [ %s ]",
+             is_source ? "Input" : "Output", d->name, d->description, target, target, raw_pos);
 
     char args[1400];
     snprintf(args, sizeof(args),
@@ -407,11 +410,10 @@ static void on_capture_process(void *userdata) {
     uint32_t max_frames = buf->datas[0].maxsize / stride;
     uint32_t n_frames = ctx->quantum_frames;
 
-#if PW_CHECK_VERSION(0, 3, 49)
-    if (b->requested > 0) {
-        n_frames = (uint32_t)b->requested;
+    /* The resampler's request. pw_buffer.requested carries the same number, but only from 0.3.50. */
+    if (ctx->capture_rate && ctx->capture_rate->size > 0) {
+        n_frames = ctx->capture_rate->size;
     }
-#endif
     int clock = DYNACORD_PW_FOLLOW;
     if (ctx->position && console_leads(ctx)) {
         n_frames = SPA_MIN(leading_frames(ctx), max_frames);
@@ -471,9 +473,42 @@ static void on_playback_process(void *userdata) {
     pw_stream_queue_buffer(ctx->playback_stream, b);
 }
 
+/* WirePlumber restores volumes for stream nodes, and gives a node that has never been used two
+ * volumes. pipewire-pulse then shows channels 3-4 at 0 %, and the first move of the volume slider
+ * writes that 0 back: AUX 1-2 are muted, and WirePlumber remembers it. Always hold one volume per
+ * channel. Done from a loop event: setting a control inside the control callback re-enters the
+ * converter and crashes PipeWire 1.6. */
+static void fix_volumes(struct dynacord_pw_ctx *ctx, struct pw_stream *stream) {
+    const struct pw_stream_control *c =
+        stream ? pw_stream_get_control(stream, SPA_PROP_channelVolumes) : NULL;
+    if (!c || c->n_values == ctx->channels) {
+        return;
+    }
+    float v[SPA_AUDIO_MAX_CHANNELS];
+    for (uint32_t i = 0; i < ctx->channels; i++) {
+        v[i] = i < c->n_values ? c->values[i] : c->n_values > 0 ? c->values[0] : 1.0f;
+    }
+    pw_stream_set_control(stream, SPA_PROP_channelVolumes, ctx->channels, v, 0);
+}
+
+static void on_volume_event(void *userdata, uint64_t count) {
+    struct dynacord_pw_ctx *ctx = (struct dynacord_pw_ctx *)userdata;
+    (void)count;
+    fix_volumes(ctx, ctx->capture_stream);
+    fix_volumes(ctx, ctx->playback_stream);
+}
+
+static void on_control_info(void *userdata, uint32_t id, const struct pw_stream_control *control) {
+    struct dynacord_pw_ctx *ctx = (struct dynacord_pw_ctx *)userdata;
+    if (id == SPA_PROP_channelVolumes && control->n_values != ctx->channels && ctx->volume_event) {
+        pw_loop_signal_event(pw_thread_loop_get_loop(ctx->loop), ctx->volume_event);
+    }
+}
+
 static const struct pw_stream_events capture_events = {
     PW_VERSION_STREAM_EVENTS,
     .state_changed = on_capture_state_changed,
+    .control_info = on_control_info,
     .io_changed = on_capture_io_changed,
     .process = on_capture_process,
 };
@@ -481,6 +516,7 @@ static const struct pw_stream_events capture_events = {
 static const struct pw_stream_events playback_events = {
     PW_VERSION_STREAM_EVENTS,
     .state_changed = on_playback_state_changed,
+    .control_info = on_control_info,
     .io_changed = on_playback_io_changed,
     .process = on_playback_process,
 };
@@ -602,7 +638,7 @@ dynacord_pw_ctx *dynacord_pw_start(
     char rate_str[32];
     char chan_str[16];
     char lat_str[32];
-    snprintf(rate_str, sizeof(rate_str), "%u", sample_rate);
+    snprintf(rate_str, sizeof(rate_str), "1/%u", sample_rate);
     snprintf(chan_str, sizeof(chan_str), "%u", channels);
     snprintf(lat_str, sizeof(lat_str), "%u/%u", ctx->quantum_frames, sample_rate);
 
@@ -625,9 +661,13 @@ dynacord_pw_ctx *dynacord_pw_start(
         PW_KEY_NODE_DESCRIPTION, cap_desc,
         PW_KEY_NODE_NICK, "Dynacord Capture",
         PW_KEY_NODE_GROUP, "dynacord-usb-audio",
+        "node.want-driver", "true",
+        "node.physical", "true",
+        "node.terminal", "true",
         PW_KEY_NODE_VIRTUAL, "false",
         PW_KEY_DEVICE_ICON_NAME, "audio-card-usb",
         PW_KEY_AUDIO_CHANNELS, chan_str,
+        SPA_KEY_AUDIO_POSITION, channels >= 4 ? "FL,FR,RL,RR" : "FL,FR",
         PW_KEY_PRIORITY_SESSION, "20",
         "node.channel-names", cap_names,
         PW_KEY_NODE_RATE, rate_str,
@@ -643,9 +683,13 @@ dynacord_pw_ctx *dynacord_pw_start(
         PW_KEY_NODE_DESCRIPTION, pb_desc,
         PW_KEY_NODE_NICK, "Dynacord Playback",
         PW_KEY_NODE_GROUP, "dynacord-usb-audio",
+        "node.want-driver", "true",
+        "node.physical", "true",
+        "node.terminal", "true",
         PW_KEY_NODE_VIRTUAL, "false",
         PW_KEY_DEVICE_ICON_NAME, "audio-card-usb",
         PW_KEY_AUDIO_CHANNELS, chan_str,
+        SPA_KEY_AUDIO_POSITION, channels >= 4 ? "FL,FR,RL,RR" : "FL,FR",
         PW_KEY_PRIORITY_SESSION, "20",
         "node.channel-names", pb_names,
         PW_KEY_NODE_RATE, rate_str,
@@ -658,21 +702,25 @@ dynacord_pw_ctx *dynacord_pw_start(
         pw_properties_set(cap_props, "priority.driver", "35001");
         pw_properties_set(pb_props, "priority.driver", "35000");
         /* Any other rate or block size would bring the resampler back. */
-        pw_properties_set(cap_props, "node.force-rate", rate_str);
+        pw_properties_setf(cap_props, "node.force-rate", "%u", sample_rate);
         pw_properties_setf(cap_props, "node.force-quantum", "%u", ctx->quantum_frames);
     }
 
     struct pw_loop *raw_loop = pw_thread_loop_get_loop(ctx->loop);
+    ctx->volume_event = pw_loop_add_event(raw_loop, on_volume_event, ctx);
+    /* WirePlumber stores volumes under these names. Do not go back to v0.2.0's
+     * "dynacord-usb-capture" and "dynacord-usb-playback": moving the volume slider there saved
+     * channels 3-4 as muted. */
     ctx->capture_stream = pw_stream_new_simple(
         raw_loop,
-        "dynacord-usb-capture",
+        "Dynacord 4-channel input",
         cap_props,
         &capture_events,
         ctx
     );
     ctx->playback_stream = pw_stream_new_simple(
         raw_loop,
-        "dynacord-usb-playback",
+        "Dynacord 4-channel output",
         pb_props,
         &playback_events,
         ctx
@@ -778,6 +826,9 @@ void dynacord_pw_stop(dynacord_pw_ctx *ctx) {
     if (ctx->playback_stream) {
         pw_stream_destroy(ctx->playback_stream);
         ctx->playback_stream = NULL;
+    }
+    if (ctx->volume_event) {
+        pw_loop_destroy_source(pw_thread_loop_get_loop(ctx->loop), ctx->volume_event);
     }
     if (ctx->loop) {
         pw_thread_loop_destroy(ctx->loop);

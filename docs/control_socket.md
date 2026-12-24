@@ -40,6 +40,7 @@ Settings that interrupt the audio are refused while a recording runs.
 | `unplug` | Milliseconds for which the console disappears |
 | `lose-input` | Blocks of 8 samples to lose |
 | `stop-input` | (none) The console stops sending without an error, until the driver restarts the stream |
+| `halt` | (none) The console stops completely, as a real one does when its output runs dry |
 | `fail-transfers` | Input transfers to fail |
 | `lose-feedback` | Lose every N-th clock packet (0 = off) |
 | `stale-byte` | Send every N-th sample with a wrong sign, like some consoles do (0 = off) |

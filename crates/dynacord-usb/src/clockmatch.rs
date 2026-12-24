@@ -74,6 +74,9 @@ pub struct Playback {
 pub struct PlaybackStep {
     /// Silence to queue in front of the block so the cushion is complete.
     pub pad_frames: usize,
+    /// The console is not consuming yet and the cushion is full: discard this block, or it would
+    /// stay queued as extra latency and take minutes to drain at the 0.5 % limit.
+    pub drop_block: bool,
     pub speed: f64,
 }
 
@@ -93,6 +96,7 @@ impl Playback {
             self.ctl.restart();
             return PlaybackStep {
                 pad_frames: target.saturating_sub(level),
+                drop_block: level >= target + block + 2 * urb_frames,
                 speed: 1.0 + self.ctl.integral,
             };
         }
@@ -100,6 +104,7 @@ impl Playback {
         let error_s = (est - target as f64) / sample_rate as f64;
         PlaybackStep {
             pad_frames: 0,
+            drop_block: false,
             speed: 1.0 + self.ctl.update(error_s, block as f64 / sample_rate as f64),
         }
     }

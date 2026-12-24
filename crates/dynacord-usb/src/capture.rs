@@ -55,6 +55,49 @@ impl CaptureFilter {
     }
 }
 
+/// Hides the start of a session. The first 16 frames are left over from the previous one, with a
+/// spike of half the full scale on inputs 1 and 3 (seen in USB recordings of a CMS 600-3).
+#[derive(Default)]
+pub struct FadeIn {
+    /// Frames seen so far.
+    at: u64,
+    rate: u64,
+}
+
+impl FadeIn {
+    const SILENT_MS: u64 = 20;
+    const FADE_MS: u64 = 10;
+
+    pub fn new(rate: u32) -> Self {
+        Self {
+            at: 0,
+            rate: rate as u64,
+        }
+    }
+
+    #[cfg(test)]
+    /// Frames that are not passed on unchanged.
+    pub fn frames(rate: u32) -> usize {
+        rate as usize * (Self::SILENT_MS + Self::FADE_MS) as usize / 1000
+    }
+
+    pub fn process(&mut self, frames: &mut [[i32; 4]]) {
+        let start = self.rate * Self::SILENT_MS / 1000;
+        let len = self.rate * Self::FADE_MS / 1000;
+        for f in frames {
+            if self.at >= start + len {
+                return;
+            }
+            let gain = self.at.saturating_sub(start) as f64 / len as f64;
+            for s in f {
+                // Whole 24-bit steps, as the console sends them.
+                *s = (*s as f64 * gain) as i32 & !0xFF;
+            }
+            self.at += 1;
+        }
+    }
+}
+
 /// Counts input frames that the console threw away because no transfer was waiting for them.
 ///
 /// The console does not report this. But its clock runs steadily, so the number of frames received

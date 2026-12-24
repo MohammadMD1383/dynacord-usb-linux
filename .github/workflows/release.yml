@@ -18,37 +18,64 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  meta:
+    name: Check tag and version
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      ref: ${{ steps.meta.outputs.ref }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Determine release tag, version & commit
+        id: meta
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          # A tag that exists is built as it was, so an old release never gets newer code.
+          if REF="$(git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}")"; then
+            git checkout --quiet "${REF}"
+          else
+            REF="${GITHUB_SHA}"
+          fi
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if [ "${TAG}" != "v${VERSION}" ]; then
+            echo "::error::The tag is ${TAG}, but Cargo.toml says version ${VERSION}"
+            exit 1
+          fi
+          {
+            echo "tag=${TAG}"
+            echo "version=${VERSION}"
+            echo "ref=${REF}"
+          } >> "$GITHUB_OUTPUT"
+
   build-assets:
     name: Build Release (${{ matrix.tar_suffix }})
+    needs: meta
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Build x86_64 on Ubuntu 22.04 (glibc 2.35 / PipeWire 0.3.48) so the prebuilt
+          # Build on Ubuntu 22.04 (glibc 2.35 / PipeWire 0.3.48) so the prebuilt
           # binary runs out-of-the-box on Debian 12+, Ubuntu 22.04+, Fedora, Arch, openSUSE.
           - os: ubuntu-22.04
             tar_suffix: linux-x86_64
             deb_arch: amd64
-          - os: ubuntu-24.04-arm
+          - os: ubuntu-22.04-arm
             tar_suffix: linux-aarch64
             deb_arch: arm64
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Determine release tag & version
-        id: meta
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
-          else
-            TAG="${GITHUB_REF_NAME}"
-          fi
-          VERSION="${TAG#v}"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
 
       - name: Install Linux audio development headers
         run: |
@@ -75,9 +102,9 @@ jobs:
 
       - name: Package tarballs and .deb
         run: |
-          ./packaging/build-tarball.sh "${{ steps.meta.outputs.tag }}" "${{ matrix.tar_suffix }}" target/release/dynacord-usb dist/
-          ./packaging/build-tarball.sh "${{ steps.meta.outputs.tag }}" "${{ matrix.tar_suffix }}-no-pipewire" target-headless/release/dynacord-usb dist/
-          ./packaging/build-deb.sh "${{ steps.meta.outputs.version }}" "${{ matrix.deb_arch }}" target/release/dynacord-usb dist/
+          ./packaging/build-tarball.sh "${{ needs.meta.outputs.tag }}" "${{ matrix.tar_suffix }}" target/release/dynacord-usb dist/
+          ./packaging/build-tarball.sh "${{ needs.meta.outputs.tag }}" "${{ matrix.tar_suffix }}-no-pipewire" target-headless/release/dynacord-usb dist/
+          ./packaging/build-deb.sh "${{ needs.meta.outputs.version }}" "${{ matrix.deb_arch }}" target/release/dynacord-usb dist/
           ls -lh dist/
 
       - name: Upload built assets
@@ -88,6 +115,7 @@ jobs:
 
   build-control-center:
     name: Build control center (${{ matrix.tar_suffix }})
+    needs: meta
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -102,6 +130,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
 
       - name: Install GTK development headers
         run: |
@@ -113,7 +143,7 @@ jobs:
 
       - name: Build and package
         env:
-          TAG: ${{ inputs.tag || github.ref_name }}
+          TAG: ${{ needs.meta.outputs.tag }}
         run: |
           cargo build --release --locked --manifest-path apps/control-center/Cargo.toml
           ./apps/control-center/package.sh "${TAG}" "${{ matrix.deb_arch }}" "${{ matrix.tar_suffix }}" dist
@@ -126,23 +156,13 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    needs: [build-assets, build-control-center]
+    needs: [meta, build-assets, build-control-center]
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Determine release tag
-        id: meta
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
-          else
-            TAG="${GITHUB_REF_NAME}"
-          fi
-          VERSION="${TAG#v}"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
 
       - name: Download all release artifacts
         uses: actions/download-artifact@v4
@@ -160,8 +180,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
-          VER="${{ steps.meta.outputs.version }}"
+          TAG="${{ needs.meta.outputs.tag }}"
+          VER="${{ needs.meta.outputs.version }}"
           cat > release-notes.md <<EOF
           ## Dynacord PowerMate 3 / CMS 3 Linux Driver (\`${TAG}\`)
 
@@ -191,10 +211,8 @@ jobs:
 
           ### Verify After Plugging In Your Dynacord Console
           \`\`\`bash
-          dynacord-usb doctor --save dynacord-doctor.log
-          dynacord-usb test-tone --rate 48000 --seconds 8 --wav dynacord-capture.wav
-          dynacord-usb midi-monitor --seconds 15 --send-test-note
-          systemctl --user enable --now dynacord-usb.service
+          # Switch the mixer off, connect the USB cable, switch the mixer on.
+          dynacord-usb status
           \`\`\`
 
           ### Checksums
@@ -206,6 +224,7 @@ jobs:
             gh release edit "${TAG}" --notes-file release-notes.md
           else
             gh release create "${TAG}" release-dist/* \
+              --target "${{ needs.meta.outputs.ref }}" \
               --title "dynacord-usb ${TAG}" \
               --notes-file release-notes.md
           fi

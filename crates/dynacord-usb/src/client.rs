@@ -54,8 +54,8 @@ fn status_text(v: &Value) -> String {
         )
     };
     out += &format!(
-        "Health:    {} output dropouts, {} input samples lost, {} USB errors, {} clicks\n",
-        h["dropouts"], h["lost_input_samples"], h["usb_errors"], h["clicks"]
+        "Health:    {} output dropouts, {} console stops, {} input samples lost, {} USB errors, {} clicks\n",
+        h["dropouts"], h["halts"], h["lost_input_samples"], h["usb_errors"], h["clicks"]
     );
     if !s.is_null() {
         out += &format!(

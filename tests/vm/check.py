@@ -75,6 +75,7 @@ def direct_test(binary, host, rate, tmp, replayed=None):
     report(f"direct {rate} Hz: in step with the mixer's clock ({drift} frames in {seconds} s)",
            seconds > 1 and drift < seconds * rate * 100e-6 + 6, True)
     data, period = wav_data(wav)[1], rate // 100
+    data = data[12 * (rate * 30 // 1000):]  # the driver fades in during the first 30 ms
     if replayed:
         want = Path(replayed).read_bytes()
         start = (want + want).find(data[:1200])

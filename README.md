@@ -42,7 +42,11 @@ Download `dynacord-usb_<version>_amd64.deb` (or `arm64.deb` on ARM64/Raspberry P
 sudo apt install ./dynacord-usb_*_amd64.deb
 ```
 
-Remove anytime with `sudo apt remove dynacord-usb`.
+The driver then starts by itself when you log in or connect the mixer. `systemctl --user mask --now dynacord-usb.service` turns that off for you. Remove the package anytime with `sudo apt remove dynacord-usb`.
+
+**Ubuntu 22.04 and Linux Mint 21** use PulseAudio for sound, and the mixer's devices do not appear there until PipeWire takes over: `sudo apt install pipewire-pulse wireplumber`, then log out and in.
+
+**You used `install.sh` before?** Those files hide the package. Run `./packaging/uninstall.sh` from the old archive first. `dynacord-usb doctor` lists what is left over.
 
 ### Option 2: Prebuilt Tarball (Any Linux Distro — Zero Compiler Needed)
 
@@ -78,7 +82,7 @@ cd dynacord-usb-linux
 What `install.sh` installs (and **nothing else**):
 1. `/usr/local/bin/dynacord-usb`
 2. `/etc/udev/rules.d/60-dynacord-usb.rules` (grants non-root USB access to `0562:03eb` without blacklisting `snd-usb-audio` globally)
-3. `~/.config/systemd/user/dynacord-usb.service`
+3. `~/.config/systemd/user/dynacord-usb.service`, which is started and set to start at login
 
 To completely remove everything with zero trace:
 
@@ -118,7 +122,9 @@ Normally the computer's sound clock leads and PipeWire converts the mixer's soun
 
 ## Real-Hardware Testing Checklist (PowerMate 3 / CMS 3)
 
-Run these commands in order the first time you connect a physical Dynacord console to Linux:
+**Connect it in this order: mixer off, USB cable in, mixer on.** Owners report that its USB part may not appear if the cable is connected later.
+
+Run these commands in order the first time you connect a physical Dynacord console to Linux. Stop the background driver before (`systemctl --user stop dynacord-usb`):
 
 ### 1. Capture Full USB Descriptor & EP0 Diagnostic Log
 ```bash
@@ -132,7 +138,7 @@ This verifies USB speed (`HighSpeed` 480 Mbps vs `FullSpeed` 12 Mbps), dumps eve
 dynacord-usb test-tone --rate 48000 --preset normal --seconds 8 --wav dynacord-capture.wav
 ```
 - **Turn the USB channel faders and master down first**: this plays real tones into the console.
-- Sends distinct sine tones directly to **`USB 1` (440 Hz)**, **`USB 2` (550 Hz)**, **`USB 3` (660 Hz)**, and **`USB 4` (880 Hz)** at `-12 dBFS`.
+- Sends distinct sine tones directly to **`USB 1` (440 Hz)**, **`USB 2` (550 Hz)**, **`USB 3` (660 Hz)**, and **`USB 4` (880 Hz)** at `-30 dBFS`, with a fade-in.
 - Simultaneously captures **`MAS-L / MON 1`**, **`MAS-R / MON 2`**, **`AUX 1`**, and **`AUX 2`** to `dynacord-capture.wav` while printing live 1-second feedback lock stats and peak dBFS meters.
 - Also try `--rate 44100`, `--rate 88200`, and `--rate 96000` (USB 2.0 only) and `--preset highspeed` (1 ms) / `--preset relaxed` (5 ms).
 
@@ -157,6 +163,8 @@ Every input and output can be selected on its own, in the desktop sound settings
 | `Dynacord IN AUX 1 (mono)`, `Dynacord IN AUX 2 (mono)` | `Dynacord OUT USB 3 (mono)`, `Dynacord OUT USB 4 (mono)` |
 | `Dynacord IN, all 4 channels (L, R, AUX 1, AUX 2)` — multitrack recording | `Dynacord OUT, all 4 channels (USB 1-4)` — multitrack playback |
 
+- **96 kHz (or 88.2 / 44.1) all the way:** PipeWire runs at 48 kHz unless other rates are allowed. Create `~/.config/pipewire/pipewire.conf.d/rates.conf` with `context.properties = { default.clock.allowed-rates = [ 44100 48000 88200 96000 ] }` and log out and in.
+- Set the block size of your recording app before you record. Changing it interrupts the audio.
 - They can be used at the same time; several applications may share a channel.
 - **Recording apps (DAWs):** use the *all 4 channels* devices. With JACK (`pw-jack <app>`) the ports are named `capture_L`, `capture_R`, `capture_AUX1`, `capture_AUX2` and `playback_USB1` to `playback_USB4`. Apps that use ALSA open the default device, so make the *all 4 channels* devices the default in the sound settings first.
 - Prefer a shorter list? `dynacord-usb config --devices main` keeps only the two *all 4 channels* devices.
@@ -164,6 +172,7 @@ Every input and output can be selected on its own, in the desktop sound settings
 **Channels 3-4 depend on the console** (see "USB Record Routing" and "Digital Audio Interface" in the owner's manual):
 - Inputs 3-4 always carry two console buses: **AUX 1 / AUX 2**, or **AUX / MON** on the CMS 600-3, where `AUX 2` in the names above means MON. They are silent until you turn up that send on a channel *and* the bus's master fader.
 - Outputs 3-4 arrive at the second USB stereo input (Stereo 13-14 on the PowerMate 1000-3, 7-8 on the CMS 600-3). Raise its gain and fader.
+- On the CMS 600-3, the *REC SEND & USB OUT* control sets the level of inputs 1-2.
 - Inputs 1-2 carry Master L/R in *Live* or MON 1/2 in *Studio* USB record routing.
 
 - **ALSA Sequencer MIDI (`aconnect -l`):** `Dynacord USB-MIDI` with ports `DYNACORD USB-MIDI` and `DYNACORD SystemCtrl`
@@ -177,9 +186,9 @@ dynacord-usb config --preset relaxed    # change and save
 ```
 A running driver applies them at once. Available: `--rate`, `--preset`, `--quantum`, `--buffer <ms|auto>`, `--priority <ask|always|never>`, `--devices <all|main>`, `--clock <follow|console>`, `--margin <ms>`, `--repair <on|off>`, `--record <manual|auto>`, `--record-dir`, `--record-preroll <s>` and `--record-split <min>`. Options given to `run` apply to that run only.
 
-**Busy computers:** no extra packages or realtime permissions are needed. The driver asks RTKit, which most desktops have, for realtime priority. Without it, it queues more audio (24 ms). If the computer is still too busy and audio really drops out, it asks for your password once (`pkexec`) to raise its own priority until it stops. Use `--priority never` to turn that off.
+**Busy computers:** no extra packages or realtime permissions are needed. The driver asks RTKit, which most desktops have, for realtime priority. It keeps 15 ms of audio queued with the default preset, and 24 ms without realtime priority, because the console stops completely when it runs dry. The driver then starts it again in about a third of a second; devices and recordings stay. If the computer is so busy that this happens, it asks for your password once (`pkexec`) to raise its own priority until it stops. Use `--priority never` to turn that off.
 
-To enable automatic background startup on login:
+It runs in the background from login. After a manual installation without `install.sh`, or to see what it does:
 ```bash
 systemctl --user enable --now dynacord-usb.service
 journalctl --user -u dynacord-usb.service -f
@@ -197,7 +206,7 @@ journalctl --user -u dynacord-usb.service -f
 | **USB 1.1 Full-Speed** | 2 IN / 2 OUT | 24-bit signed | 44.1 / 48 kHz | Isoc IN (`S24_3LE`) + Isoc OUT (`S24_3LE`) | 2 ports (`M4_M4_C1`, 9 B) |
 
 Latency presets (`--preset`) match the official Control Panel (`CPLDynacordUSB.exe`):
-`highspeed` (1 ms / 3 URBs), `rapid` (2 ms / 2 URBs), `fast` (2 ms / 3 URBs), `normal` (3 ms / 3 URBs, default), `relaxed-normal` (4 ms / 4 URBs), `relaxed` (5 ms / 4 URBs).
+`highspeed` (1 ms / 3 URBs), `rapid` (2 ms / 2 URBs), `fast` (2 ms / 3 URBs), `normal` (3 ms / 3 URBs, default), `relaxed-normal` (4 ms / 4 URBs), `relaxed` (5 ms / 4 URBs). In automatic mode `normal` queues 15 ms instead of the 9 ms of Windows. A shorter preset is used as it is: if the computer is late, the console stops for a moment.
 
 ---
 

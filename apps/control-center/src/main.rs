@@ -59,7 +59,7 @@ const CHOICES: &[Choice] = &[
     (
         "preset",
         "USB safety",
-        "How much sound waits in the USB queue",
+        "Sound that waits in the USB queue. If it is too little, the mixer stops for a moment",
         &[
             ("highspeed", "Shortest delay"),
             ("rapid", "Very short"),
@@ -518,6 +518,9 @@ impl Ui {
                 "output dropout",
                 "output dropouts",
             ));
+        }
+        if count("halts") > 0 {
+            problems.push(plural(count("halts"), "console stop", "console stops"));
         }
         let lost = count("lost_input_samples");
         if lost > 0 {

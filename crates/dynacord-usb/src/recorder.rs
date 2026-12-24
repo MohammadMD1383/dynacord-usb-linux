@@ -314,7 +314,7 @@ impl Worker {
             self.log.add(
                 Kind::Problem,
                 format!(
-                    "The recording has {:.1} s of silence where the console was disconnected",
+                    "The recording has {:.1} s of silence where the console was away",
                     missing as f64 / self.rate as f64
                 ),
             );

@@ -16,11 +16,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 FORCE_SOURCE=0
+NO_PIPEWIRE=0
 for arg in "$@"; do
     case "${arg}" in
         --from-source) FORCE_SOURCE=1 ;;
+        --no-pipewire) NO_PIPEWIRE=1 ;;
         -h|--help)
-            echo "Usage: $0 [--from-source]"
+            echo "Usage: $0 [--from-source] [--no-pipewire]"
             exit 0
             ;;
         *)
@@ -29,6 +31,11 @@ for arg in "$@"; do
             ;;
     esac
 done
+
+if [ "$(id -u)" -eq 0 ]; then
+    echo "[ERROR] Run this as your normal user, without sudo. It asks for the password itself."
+    exit 1
+fi
 
 echo "=== dynacord-usb installer ==="
 
@@ -64,15 +71,17 @@ else
     CARGO_ARGS=""
     if command -v pkg-config >/dev/null 2>&1; then
         pkg-config --exists alsa || missing+=("alsa dev headers (libasound2-dev / alsa-lib-devel / alsa-lib)")
-        if ! pkg-config --exists libpipewire-0.3; then
-            echo "[WARN] libpipewire-0.3 dev headers not found."
+        if [ "${NO_PIPEWIRE}" -eq 1 ]; then
+            CARGO_ARGS="--no-default-features"
+        elif ! pkg-config --exists libpipewire-0.3; then
+            echo "[ERROR] libpipewire-0.3 dev headers not found."
             echo "       For full desktop PipeWire support, install:"
             echo "         Debian/Ubuntu: sudo apt install libpipewire-0.3-dev"
             echo "         Fedora:        sudo dnf install pipewire-devel"
             echo "         Arch:          sudo pacman -S pipewire"
             echo "         openSUSE:      sudo zypper install pipewire-devel"
-            echo "       Continuing with --no-default-features (ALSA/CLI only)..."
-            CARGO_ARGS="--no-default-features"
+            echo "       To build a driver for ALSA only, use --no-pipewire."
+            exit 1
         fi
     fi
 
@@ -114,16 +123,22 @@ mkdir -p "${HOME}/.config/systemd/user"
 install -m644 "${SCRIPT_DIR}/dynacord-usb.service" "${HOME}/.config/systemd/user/dynacord-usb.service"
 if command -v systemctl >/dev/null 2>&1; then
     systemctl --user daemon-reload 2>/dev/null || true
+    systemctl --user enable dynacord-usb.service 2>/dev/null || true
+    # Also ends an older version that is still running.
+    systemctl --user restart dynacord-usb.service 2>/dev/null || true
+fi
+if [ -e /usr/bin/dynacord-usb ]; then
+    echo "[WARN] The dynacord-usb package is installed as well, and this copy hides it."
+    echo "       Remove one of them: ./packaging/uninstall.sh, or sudo apt remove dynacord-usb"
 fi
 
 echo ""
 echo "=== Installation complete! ==="
-echo "Next steps:"
-echo "  1. Plug in (or replug) your Dynacord PowerMate 3 / CMS 3."
-echo "  2. Run diagnostics first:"
-echo "       dynacord-usb doctor --save dynacord-doctor.log"
-echo "  3. Test audio directly (plays tones to USB 1-4, records MAS/AUX to WAV):"
-echo "       dynacord-usb test-tone --rate 48000 --seconds 5 --wav capture.wav"
-echo "  4. Start the driver manually OR enable it automatically on login:"
-echo "       dynacord-usb run"
-echo "       systemctl --user enable --now dynacord-usb.service"
+echo "The driver now starts by itself. Next steps:"
+echo "  1. Switch the mixer off, connect the USB cable, switch the mixer on."
+echo "  2. Check:            dynacord-usb status"
+echo "  3. For a full test:  systemctl --user stop dynacord-usb"
+echo "                       dynacord-usb doctor --save dynacord-doctor.log"
+echo "                       dynacord-usb test-tone --seconds 8 --wav capture.wav   (faders down first)"
+echo "                       systemctl --user start dynacord-usb"
+echo "  To turn the automatic start off: systemctl --user disable --now dynacord-usb.service"

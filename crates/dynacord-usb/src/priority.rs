@@ -29,6 +29,14 @@ impl Realtime {
 
 /// Raise the calling thread without asking the user for anything.
 pub fn acquire_realtime(priority: i32) -> Realtime {
+    // After a restart of the stream the thread still has it.
+    let policy = unsafe { libc::sched_getscheduler(0) } & !libc::SCHED_RESET_ON_FORK;
+    if policy == libc::SCHED_RR {
+        return Realtime::RtKit;
+    }
+    if policy == libc::SCHED_FIFO {
+        return Realtime::Limits;
+    }
     if crate::usbdevfs::try_enable_realtime_priority(priority) {
         Realtime::Limits
     } else if ask_rtkit() {

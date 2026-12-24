@@ -106,8 +106,8 @@ def pitch(samples, rate):
 class Mixer:
     """The console's USB side. `now` is seconds on the simulated USB host's clock."""
 
-    def __init__(self, ppm, recorded=None):
-        self.ppm, self.recorded = ppm, recorded
+    def __init__(self, ppm, recorded=None, halt=False):
+        self.ppm, self.recorded, self.halt = ppm, recorded, halt
         self.noise = random.Random(1)
         self.problems = collections.Counter()
         self.reset()
@@ -131,6 +131,7 @@ class Mixer:
         self.levels = []        # console buffer level since the last gap in playback
         self.steady = (0, 0)    # longest time without a gap: (seconds, level change in frames)
         self.gaps = 0
+        self.halted = False
         self.streaming = False
 
     def problem(self, text):
@@ -210,6 +211,8 @@ class Mixer:
         if not self.armed_after_rate:
             self.problem("capture started before rate was set and the engine armed")
             return None
+        if self.halted:
+            return None
         if self.t0 is None:
             self.t0, self.streaming = now, True
         first = self.captured
@@ -233,6 +236,9 @@ class Mixer:
             for _ in range(packets):
                 i = self.fb_index
                 self.fb_index += 1
+                if self.halted:
+                    out.append(b"")
+                    continue
                 out.append(bytes(int((j + 1) * per_ms) - int(j * per_ms)
                                  for j in (i, i - 1, i - 2)))
             return out
@@ -245,8 +251,12 @@ class Mixer:
         duration = len(packets) / 8000
         start = self.busy_until.get(AUDIO_OUT, now)
         if start < now:
-            # The computer sent nothing for a moment. A real console would click here.
+            # The computer sent nothing for a moment. A real console stops: no more input, empty
+            # feedback, output swallowed, until its alternate setting is selected again.
             self.gaps += 1
+            if self.halt and not self.halted:
+                self.halted = True
+                print("[mixer] ran dry and stopped", flush=True)
             start = now
             self.play_t0 = None
         if self.play_t0 is None:
@@ -256,6 +266,8 @@ class Mixer:
         self.busy_until[AUDIO_OUT] = start + duration
 
         def answer():
+            if self.halted:
+                return
             self.played.append(data)
             n = len(data) // 12
             self.received += n
@@ -396,7 +408,8 @@ def listen(host, port):
 
 
 def serve(args):
-    mixer = Mixer(args.ppm, Path(args.replay).read_bytes() if args.replay else None)
+    mixer = Mixer(args.ppm, Path(args.replay).read_bytes() if args.replay else None,
+                  args.halt)
     usb, ctl = listen(args.host, args.port), listen(args.host, args.control_port)
     conn = None
     print(f"[mixer] ready on {args.host}:{args.port}, clock {args.ppm:+} ppm", flush=True)
@@ -501,6 +514,8 @@ def main():
     c = sub.add_parser("serve")
     c.add_argument("--ppm", type=float, default=300, help="clock error of the console's crystal")
     c.add_argument("--replay", metavar="FILE.bulk", help="send this instead of the test tones")
+    c.add_argument("--halt", action="store_true",
+                   help="stop when playback runs dry, as a real mixer does")
     c.set_defaults(run=serve)
     sub.add_parser("attach").set_defaults(run=attach)
     sub.add_parser("heard").set_defaults(run=heard)
