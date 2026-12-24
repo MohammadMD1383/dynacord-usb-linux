@@ -726,10 +726,8 @@ impl VirtualConsole {
             EP_FEEDBACK => st.feedback.push_back(p),
             EP_MIDI_IN => st.midi_in.push_back(p),
             EP_MIDI_OUT => {
-                let data = std::slice::from_raw_parts(
-                    urb.buffer as *const u8,
-                    urb.buffer_length as usize,
-                );
+                let data =
+                    std::slice::from_raw_parts(urb.buffer as *const u8, urb.buffer_length as usize);
                 if self.midi_loop {
                     for pkt in data.chunks_exact(MIDI_PACKET_SIZE) {
                         for port in 0..2 {

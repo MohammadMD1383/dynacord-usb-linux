@@ -224,7 +224,9 @@ mod tests {
                 x[..n].windows(2).filter(|w| far(w)).count()
             });
             let found = CaptureFilter::new(true).process(&mut x[..n]);
-            println!("{file}: {n} frames, peaks {peak:.1?} dBFS, jumps {jumps:?}, repaired {found}");
+            println!(
+                "{file}: {n} frames, peaks {peak:.1?} dBFS, jumps {jumps:?}, repaired {found}"
+            );
         }
     }
 

@@ -20,9 +20,9 @@ pub enum Realtime {
 impl Realtime {
     pub fn label(code: u32) -> &'static str {
         match code {
-            1 => "system limits",
-            2 => "RTKit",
-            _ => "none",
+            1 => "yes, by system limits",
+            2 => "yes, from RTKit",
+            _ => "no",
         }
     }
 }
@@ -44,7 +44,9 @@ static RT_THREAD: AtomicI32 = AtomicI32::new(0);
 /// to normal priority instead of being killed.
 extern "C" fn on_cpu_limit(_sig: libc::c_int) {
     let param = libc::sched_param { sched_priority: 0 };
-    unsafe { libc::sched_setscheduler(RT_THREAD.load(Ordering::SeqCst), libc::SCHED_OTHER, &param) };
+    unsafe {
+        libc::sched_setscheduler(RT_THREAD.load(Ordering::SeqCst), libc::SCHED_OTHER, &param)
+    };
 }
 
 fn ask_rtkit() -> bool {
@@ -59,14 +61,24 @@ fn ask_rtkit() -> bool {
     };
     unsafe {
         RT_THREAD.store(tid, Ordering::SeqCst);
-        libc::signal(libc::SIGXCPU, on_cpu_limit as *const () as libc::sighandler_t);
+        libc::signal(
+            libc::SIGXCPU,
+            on_cpu_limit as *const () as libc::sighandler_t,
+        );
         // RTKit refuses programs that could hang the computer.
         libc::setrlimit(libc::RLIMIT_RTTIME, &burst);
     }
     let child = Command::new("busctl")
         .args(["--system", "--timeout=1", "call"])
-        .args(["org.freedesktop.RealtimeKit1", "/org/freedesktop/RealtimeKit1"])
-        .args(["org.freedesktop.RealtimeKit1", "MakeThreadRealtimeWithPID", "ttu"])
+        .args([
+            "org.freedesktop.RealtimeKit1",
+            "/org/freedesktop/RealtimeKit1",
+        ])
+        .args([
+            "org.freedesktop.RealtimeKit1",
+            "MakeThreadRealtimeWithPID",
+            "ttu",
+        ])
         .args([std::process::id().to_string(), tid.to_string()])
         .arg(PRIORITY)
         .stdin(Stdio::null())

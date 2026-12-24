@@ -2,20 +2,25 @@
 //! for Dynacord PowerMate 3 / CMS 3 (`VID 0x0562`, `PID 0x03EB`).
 
 mod alsa_loop;
+mod capture;
+mod client;
 #[cfg_attr(not(feature = "pipewire"), allow(dead_code))]
 mod clockmatch;
-mod capture;
 mod diag;
 mod engine;
+mod health;
 mod midi_alsa;
 mod pipewire;
 mod priority;
+mod recorder;
 mod ringbuf;
+mod service;
 mod settings;
 #[cfg(test)]
 mod sim_tests;
 mod usbdevfs;
 mod virtual_usb;
+mod wav;
 
 use std::io;
 use std::path::PathBuf;
@@ -29,10 +34,13 @@ use dynacord_proto::SampleRate;
 
 use crate::alsa_loop::AlsaLoopbackBridge;
 use crate::engine::{run_usb_streaming_session, EngineConfig, StreamQueues};
+use crate::health::EventLog;
 use crate::midi_alsa::AlsaMidiBridge;
 use crate::pipewire::PipeWireBridge;
+use crate::service::Service;
 use crate::settings::Settings;
 use crate::usbdevfs::{find_dynacord_devices, UsbDevice};
+use crate::virtual_usb::{Source, VirtualConsole};
 
 static GLOBAL_STOP: AtomicBool = AtomicBool::new(false);
 
@@ -71,6 +79,10 @@ USAGE:
 COMMANDS:
   run           Start the full-duplex USB Audio + dual-port MIDI driver daemon
   config        Show the saved settings; with options, change and save them
+  status        Show levels, dropouts, delay and the last events of the running driver
+  record        `record start` / `record stop`: record all inputs to a WAV file
+  mark          `mark [NAME]`: set a marker in the running recording
+  report        Status, settings and events as text for a problem report (--save FILE)
   doctor        Dump USB descriptors, verify endpoints, and run EP0 protocol probes
   test-tone     Standalone 4-ch sine playback (USB 1-4) + capture WAV/dBFS verifier
   midi-monitor  Monitor dual-port M4_M4_C1 MIDI IN and optionally send a test note
@@ -86,6 +98,14 @@ COMMON OPTIONS (defaults come from the saved settings, see `config`):
                         password once after dropouts, always = ask at start, never
   --devices <all|main>  all (default) = also show each channel and pair as its own device,
                         main = only the two four-channel devices
+  --clock <MODE>        follow (default) = resample to follow the computer's audio clock,
+                        console = EXPERIMENTAL: the console is the clock, no resampling
+  --margin <MS>         Output safety margin with `--clock console` (default: 3)
+  --repair <on|off>     Repair clicks that some consoles send on inputs 1 and 3 (default: on)
+  --record <MODE>       manual (default), auto = always record while the console is connected
+  --record-dir <DIR>    Folder for recordings (default: Dynacord in your music folder)
+  --record-preroll <S>  Seconds before `record start` that are kept too (default: 30)
+  --record-split <MIN>  Begin a new file after this time (default: 0 = never)
 
 RUN OPTIONS:
   --backend <KIND>      auto (default), pipewire, alsa, none
@@ -93,6 +113,11 @@ RUN OPTIONS:
   --alsa-playback <DEV> ALSA loopback playback source (default: hw:Loopback,1,1)
   --no-midi             Disable ALSA Sequencer MIDI ports
   --once                Exit instead of waiting for hotplug reconnect
+  --virtual[=KIND]      Try the driver without a console: tones (default), loopback
+
+STATUS OPTIONS:
+  --json                One line of JSON for scripts
+  --watch               Refresh until Ctrl+C
 
 DOCTOR OPTIONS:
   --save <FILE>         Save full diagnostic report to FILE
@@ -133,7 +158,6 @@ fn make_stop_watcher() -> Arc<AtomicBool> {
     flag
 }
 
-#[allow(clippy::too_many_arguments)]
 fn run_daemon(
     settings: Settings,
     backend: AudioBackendKind,
@@ -143,16 +167,58 @@ fn run_daemon(
     once: bool,
     stop_flag: Arc<AtomicBool>,
 ) -> io::Result<()> {
-    let Settings {
-        rate,
-        preset,
-        quantum,
-        split_devices,
-        ..
-    } = settings;
+    let service = Service::start(
+        settings,
+        EventLog::new(health::default_log_path()),
+        Arc::clone(&stop_flag),
+    )?;
+    let _socket = match service.listen() {
+        Ok(s) => Some(s),
+        Err(e) if e.kind() == io::ErrorKind::AddrInUse => return Err(e),
+        Err(e) => {
+            eprintln!("[dynacord-usb] Warning: `status` and the control center will not work: {e}");
+            None
+        }
+    };
+    let res = run_sessions(
+        &service,
+        backend,
+        alsa_cap_dev,
+        alsa_pb_dev,
+        enable_midi,
+        once,
+        &stop_flag,
+    );
+    service.recorder.shut_down();
+    res
+}
+
+/// Streams whenever a console is connected, until `stop_flag`.
+fn run_sessions(
+    service: &Service,
+    backend: AudioBackendKind,
+    alsa_cap_dev: &str,
+    alsa_pb_dev: &str,
+    enable_midi: bool,
+    once: bool,
+    stop_flag: &AtomicBool,
+) -> io::Result<()> {
     let mut waited_msg_printed = false;
 
     while !stop_flag.load(Ordering::Relaxed) {
+        // Before reading the settings, so that a change made from here on restarts the session.
+        service.interrupt.store(false, Ordering::SeqCst);
+        if stop_flag.load(Ordering::SeqCst) {
+            break;
+        }
+        let settings = service.settings();
+        let Settings {
+            rate,
+            preset,
+            quantum,
+            split_devices,
+            ..
+        } = settings;
         let devices = find_dynacord_devices()?;
         let Some(info) = devices.into_iter().next() else {
             if once {
@@ -163,6 +229,7 @@ fn run_daemon(
             }
             if !waited_msg_printed {
                 eprintln!("[dynacord-usb] Waiting for Dynacord PowerMate 3 / CMS 3 (0562:03eb)...");
+                service.set_message("Waiting for the console");
                 waited_msg_printed = true;
             }
             thread::sleep(Duration::from_millis(500));
@@ -183,10 +250,16 @@ fn run_daemon(
             info.speed
         );
 
+        let name = if info.product.is_empty() {
+            "Dynacord console".to_string()
+        } else {
+            info.product.clone()
+        };
         let mut dev = match UsbDevice::open(info) {
             Ok(d) => d,
             Err(e) => {
                 eprintln!("[dynacord-usb] Open failed: {e}");
+                service.set_message(format!("The console cannot be opened: {e}"));
                 if once {
                     return Err(e);
                 }
@@ -206,7 +279,7 @@ fn run_daemon(
             SampleRate::Hz48000
         };
 
-        let queues = StreamQueues::new();
+        let queues = StreamQueues::with_tap(Some(Arc::clone(&service.recorder.tap)));
 
         // Start audio backend
         let mut _pw_bridge: Option<PipeWireBridge> = None;
@@ -232,6 +305,7 @@ fn run_daemon(
                     }
                     Err(e) => {
                         eprintln!("[dynacord-usb] PipeWire unavailable ({e}).");
+                        service.set_message(format!("PipeWire is not available: {e}"));
                         eprintln!(
                             "[dynacord-usb] Tip: If running on a non-PipeWire system, load `sudo modprobe snd-aloop` and pass `--backend alsa`."
                         );
@@ -267,7 +341,7 @@ fn run_daemon(
                     effective_rate,
                     quantum,
                     Arc::clone(&queues),
-                    Arc::clone(&stop_flag),
+                    Arc::clone(&service.interrupt),
                 )?;
                 eprintln!(
                     "[dynacord-usb] ALSA Loopback active: cap={} pb={} ({}ch @ {} Hz)",
@@ -286,7 +360,7 @@ fn run_daemon(
         // Start ALSA Sequencer dual-port MIDI bridge (best-effort if /dev/snd/seq is missing)
         let mut _midi_bridge: Option<AlsaMidiBridge> = None;
         if enable_midi && (dev.endpoints.midi_in.is_some() || dev.endpoints.midi_out.is_some()) {
-            match AlsaMidiBridge::start(Arc::clone(&queues), Arc::clone(&stop_flag)) {
+            match AlsaMidiBridge::start(Arc::clone(&queues), Arc::clone(&service.interrupt)) {
                 Ok(m) => {
                     eprintln!(
                         "[dynacord-usb] ALSA Sequencer MIDI active (client {}): port {} 'DYNACORD USB-MIDI', port {} 'DYNACORD SystemCtrl'",
@@ -307,6 +381,7 @@ fn run_daemon(
             realtime_priority: Some(70),
             priority_mode: settings.priority,
             buffer_ms: settings.buffer_ms,
+            repair_clicks: settings.repair,
             ..EngineConfig::default()
         };
 
@@ -320,8 +395,20 @@ fn run_daemon(
             preset.out_urb_count()
         );
 
-        let res =
-            run_usb_streaming_session(&mut dev, cfg, Arc::clone(&queues), Arc::clone(&stop_flag));
+        let (hz, channels) = (effective_rate.as_u32(), speed.channels());
+        service.recorder.session_starts(hz, channels);
+        service.session_started(&queues, &name, hz, channels);
+        if settings.record_auto && !service.recorder.is_recording() {
+            // A failure is in the event log.
+            let _ = service.recorder.set_recording(true);
+        }
+
+        let interrupt = Arc::clone(&service.interrupt);
+        let res = run_usb_streaming_session(&mut dev, cfg, Arc::clone(&queues), interrupt);
+        service.session_ended(match &res {
+            Ok(summary) => Ok(summary.disconnected),
+            Err(e) => Err(e.to_string()),
+        });
 
         // Drop PipeWire / ALSA / MIDI bridges cleanly before waiting for replug
         drop(_midi_bridge);
@@ -362,20 +449,28 @@ fn run_daemon(
         if once || stop_flag.load(Ordering::Relaxed) {
             break;
         }
-        thread::sleep(Duration::from_secs(1));
+        if !service.interrupt.load(Ordering::Relaxed) {
+            thread::sleep(Duration::from_secs(1));
+        }
     }
 
     Ok(())
 }
 
-fn run_config(settings: Settings, changed: bool) -> io::Result<()> {
-    if changed {
-        println!("Saved to {}", settings.save()?.display());
+fn run_config(settings: Settings, changes: &[(String, String)]) -> io::Result<()> {
+    if !changes.is_empty() {
+        let mut running = false;
+        for (key, value) in changes {
+            let request = serde_json::json!({ "cmd": "set", "key": key, "value": value });
+            running = client::ask(&request).map_err(io::Error::other)?.is_some();
+        }
+        if running {
+            println!("Saved and applied to the running driver\n");
+        } else {
+            println!("Saved to {}\n", settings.save()?.display());
+        }
     }
     print!("{}", settings.to_text());
-    if changed {
-        println!("\nRestart the driver to apply: systemctl --user restart dynacord-usb.service");
-    }
     Ok(())
 }
 
@@ -410,7 +505,9 @@ fn main() -> ExitCode {
 
     let cmd = args[1].as_str();
     let mut settings = Settings::load();
-    let saved = settings;
+    let mut changes: Vec<(String, String)> = Vec::new();
+    let mut words: Vec<String> = Vec::new();
+    let (mut as_json, mut watch) = (false, false);
     let mut backend = AudioBackendKind::Auto;
     let mut alsa_cap = "hw:Loopback,1,0".to_string();
     let mut alsa_pb = "hw:Loopback,1,1".to_string();
@@ -428,8 +525,29 @@ fn main() -> ExitCode {
     while i < args.len() {
         let a = args[i].as_str();
         let parsed: Result<(), String> = match a {
-            "--rate" | "--preset" | "--quantum" | "--buffer" | "--priority" | "--devices" => {
-                next_arg(&args, &mut i, a).and_then(|v| settings.set(&a[2..], &v))
+            _ if a
+                .strip_prefix("--")
+                .is_some_and(|k| settings::KEYS.contains(&k)) =>
+            {
+                next_arg(&args, &mut i, a).and_then(|v| {
+                    settings.set(&a[2..], &v)?;
+                    changes.push((a[2..].to_string(), v));
+                    Ok(())
+                })
+            }
+            "--virtual" | "--virtual=tones" | "--virtual=loopback" => {
+                let source = a.split_once('=').and_then(|(_, k)| Source::from_name(k));
+                // A crystal is never exactly right.
+                virtual_usb::install(&VirtualConsole::new(source.unwrap_or(Source::Tones), 40.0));
+                Ok(())
+            }
+            "--json" => {
+                as_json = true;
+                Ok(())
+            }
+            "--watch" => {
+                watch = true;
+                Ok(())
             }
             "--backend" => next_arg(&args, &mut i, a).and_then(|v| {
                 backend = match v.to_ascii_lowercase().as_str() {
@@ -484,6 +602,10 @@ fn main() -> ExitCode {
                 print_usage();
                 return ExitCode::SUCCESS;
             }
+            word if !word.starts_with('-') && matches!(cmd, "record" | "mark" | "fault") => {
+                words.push(word.to_string());
+                Ok(())
+            }
             other => Err(format!("Unknown argument '{other}'")),
         };
 
@@ -496,7 +618,23 @@ fn main() -> ExitCode {
 
     let stop_flag = make_stop_watcher();
     let res = match cmd {
-        "config" => run_config(settings, settings != saved),
+        "config" => run_config(settings, &changes),
+        "status" => client::run_status(as_json, watch, &stop_flag),
+        "record" => match words.first().map(String::as_str) {
+            Some("start") => client::run_record(true),
+            Some("stop") => client::run_record(false),
+            _ => {
+                eprintln!("Use `dynacord-usb record start` or `dynacord-usb record stop`");
+                return ExitCode::from(2);
+            }
+        },
+        "mark" => client::run_mark(&words.join(" ")),
+        "report" => client::run_report(save_path.as_deref()),
+        // Only for the virtual console, see docs/control_socket.md.
+        "fault" => client::run_fault(
+            words.first().map_or("", String::as_str),
+            words.get(1).and_then(|n| n.parse().ok()).unwrap_or(1),
+        ),
         "doctor" => diag::run_doctor(save_path.as_deref()),
         "test-tone" => diag::run_test_tone(
             settings.rate,

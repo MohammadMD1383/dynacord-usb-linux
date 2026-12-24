@@ -197,7 +197,10 @@ fn stale_sign_bits_are_repaired_in_the_stream() {
         0.0,
         config(SampleRate::Hz48000, LatencyPreset::Normal),
     );
-    s.console.faults.stale_byte_every.store(3, Ordering::Relaxed);
+    s.console
+        .faults
+        .stale_byte_every
+        .store(3, Ordering::Relaxed);
     sleep(Duration::from_millis(1000));
     assert!(s.queues.stats.clicks.load(Ordering::Relaxed) > 100);
     let (_, x) = s.finish();

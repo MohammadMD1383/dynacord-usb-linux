@@ -31,8 +31,8 @@ use crate::capture::{CaptureFilter, LossDetector};
 use crate::priority::{acquire_realtime, request_for_current_thread, PriorityMode, Realtime};
 use crate::ringbuf::{AudioRing, MidiByteRing};
 use crate::usbdevfs::{
-    cancel_and_drain_urblist, poll_usb, reap_urb_nonblocking, AsyncUrb, UrbKind, UsbDevice, USBDEVFS_URB_TYPE_BULK, USBDEVFS_URB_TYPE_INTERRUPT,
-    USBDEVFS_URB_TYPE_ISO,
+    cancel_and_drain_urblist, poll_usb, reap_urb_nonblocking, AsyncUrb, UrbKind, UsbDevice,
+    USBDEVFS_URB_TYPE_BULK, USBDEVFS_URB_TYPE_INTERRUPT, USBDEVFS_URB_TYPE_ISO,
 };
 
 /// Shared lock-free queues between the USB streaming thread and Linux audio/MIDI backends.
@@ -121,6 +121,46 @@ impl StreamQueues {
         self.urb_frames.store(urb_frames, Ordering::Release);
         self.playback_pop_ns.store(self.now_ns(), Ordering::Release);
         self.capture_push_ns.store(self.now_ns(), Ordering::Release);
+    }
+}
+
+/// Calculated delay between the USB connection and the applications, in ms.
+#[derive(Debug, Clone, Copy)]
+pub struct Latency {
+    pub capture_ms: f64,
+    pub playback_ms: f64,
+    /// One block of the audio backend.
+    pub block_ms: f64,
+}
+
+impl Latency {
+    pub fn total_ms(&self) -> f64 {
+        self.capture_ms + self.block_ms + self.playback_ms
+    }
+}
+
+impl StreamQueues {
+    /// `None` until the audio backend has run.
+    pub fn latency(&self, rate: u32) -> Option<Latency> {
+        let block = self.backend_block.load(Ordering::Relaxed);
+        if block == 0 {
+            return None;
+        }
+        let ms = |frames: usize| frames as f64 * 1000.0 / rate as f64;
+        let transfer = self.urb_frames.load(Ordering::Relaxed);
+        let cushion = self.playback_prefill.load(Ordering::Relaxed);
+        let queued = self.usb_queue_frames.load(Ordering::Relaxed);
+        // When following another clock the input has a cushion of the same size as the output.
+        let capture = if self.console_driving.load(Ordering::Relaxed) {
+            transfer
+        } else {
+            cushion
+        };
+        Some(Latency {
+            capture_ms: ms(capture),
+            playback_ms: ms(cushion + queued),
+            block_ms: ms(block),
+        })
     }
 }
 

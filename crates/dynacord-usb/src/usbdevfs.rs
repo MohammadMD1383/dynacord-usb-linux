@@ -135,7 +135,8 @@ pub const USBDEVFS_IOCTL: libc::c_ulong = iowr::<UsbdevfsIoctl>(USBDEVFS_MAGIC, 
 pub const USBDEVFS_RESET: libc::c_ulong = io_nr(USBDEVFS_MAGIC, 20);
 pub const USBDEVFS_CLEAR_HALT: libc::c_ulong = ior::<c_uint>(USBDEVFS_MAGIC, 21);
 pub const USBDEVFS_DISCONNECT: libc::c_ulong = io_nr(USBDEVFS_MAGIC, 22);
-pub const USBDEVFS_DISCONNECT_CLAIM: libc::c_ulong = ior::<UsbdevfsDisconnectClaim>(USBDEVFS_MAGIC, 27);
+pub const USBDEVFS_DISCONNECT_CLAIM: libc::c_ulong =
+    ior::<UsbdevfsDisconnectClaim>(USBDEVFS_MAGIC, 27);
 pub const USBDEVFS_GET_SPEED: libc::c_ulong = io_nr(USBDEVFS_MAGIC, 31);
 
 // Linux <linux/usb/ch9.h> enum usb_device_speed
@@ -148,12 +149,10 @@ pub const USB_SPEED_HIGH: c_int = 3;
 /// `arg` must be valid for `req`.
 unsafe fn usb_ioctl<T>(fd: RawFd, req: libc::c_ulong, arg: *mut T) -> c_int {
     if let Some(console) = virtual_usb::lookup(fd) {
-        return console
-            .ioctl(req, arg as *mut c_void)
-            .unwrap_or_else(|e| {
-                *libc::__errno_location() = e.raw_os_error().unwrap_or(libc::EIO);
-                -1
-            });
+        return console.ioctl(req, arg as *mut c_void).unwrap_or_else(|e| {
+            *libc::__errno_location() = e.raw_os_error().unwrap_or(libc::EIO);
+            -1
+        });
     }
     libc::ioctl(fd, req as _, arg)
 }

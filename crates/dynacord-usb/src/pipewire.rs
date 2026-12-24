@@ -74,6 +74,7 @@ extern "C" fn on_pw_capture(
     }
     let state = unsafe { &*(userdata as *const CallbackState) };
     let q = &state.queues;
+    q.backend_block.store(frames, Ordering::Relaxed);
     let ch = channels as usize;
     let out = unsafe { std::slice::from_raw_parts_mut(dst, frames * ch) };
 
