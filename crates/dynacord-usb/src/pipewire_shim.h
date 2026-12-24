@@ -26,11 +26,13 @@ typedef double (*dynacord_pw_playback_cb)(void *userdata, const int32_t *src, si
 typedef void (*dynacord_pw_lost_cb)(void *userdata);
 
 /* Start PipeWire thread loop with virtual Audio/Source (capture) and Audio/Sink (playback) nodes.
+ * `split_devices` != 0 also creates mono and stereo devices for the single channels and pairs.
  * Returns NULL on failure (e.g., PipeWire daemon not running). */
 dynacord_pw_ctx *dynacord_pw_start(
     uint32_t sample_rate,
     uint32_t channels,
     uint32_t quantum_frames,
+    int split_devices,
     dynacord_pw_capture_cb capture_cb,
     dynacord_pw_playback_cb playback_cb,
     dynacord_pw_lost_cb lost_cb,

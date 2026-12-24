@@ -24,7 +24,7 @@ Clean-room reverse engineering and open-source Linux userspace driver (in **Rust
   - **`dynacord-proto`** (`#![no_std]` core crate, zero external deps): bit-transposed I2S Bulk IN decoder, `S24_3LE` Isochronous OUT/IN codec, Ploytec feedback parser + missed-packet repair + 8-microframe scheduler, `M4_M4_C1` dual-port MIDI framer + 256-entry UART pacer, USB descriptor parser & dynamic endpoint resolver, and EP0 control builders.
   - **`dynacord-usb`** (distro-agnostic userspace driver & hardware bring-up CLI):
     - **Direct Linux `usbdevfs` async URB engine** — no kernel module, no DKMS, no `libusb`, cannot panic or break your system if misconfigured or removed.
-    - **Native PipeWire Audio (`libpipewire-0.3`)** — exposes 4-ch Capture (`MAS-L / MON 1`, `MAS-R / MON 2`, `AUX 1`, `AUX 2`) and 4-ch Playback (`USB 1..4`) on USB 2.0 (or 2×2 on USB 1.1), automatically visible to PipeWire, PulseAudio, JACK (`pipewire-jack`), and ALSA apps.
+    - **Native PipeWire Audio (`libpipewire-0.3`)** — exposes 4-ch Capture (`MAS-L / MON 1`, `MAS-R / MON 2`, `AUX 1`, `AUX 2`) and 4-ch Playback (`USB 1..4`) on USB 2.0 (or 2×2 on USB 1.1), plus every channel and pair as its own mono/stereo device, automatically visible to PipeWire, PulseAudio, JACK (`pipewire-jack`), and ALSA apps.
     - **ALSA Sequencer Dual-Port MIDI (`libasound2`)** — exposes `DYNACORD USB-MIDI` and `DYNACORD SystemCtrl`.
     - **Optional ALSA Loopback fallback (`--backend alsa`)** for headless or non-PipeWire systems.
     - **Built-in hardware verification tools**: `doctor`, `test-tone` (standalone WAV + dBFS meter), `midi-monitor`, and `reset`.
@@ -119,15 +119,25 @@ Run interactively in a terminal first:
 ```bash
 dynacord-usb run --rate 48000 --preset normal
 ```
-You should immediately see:
-- **PipeWire Audio Output:** `Dynacord PowerMate / CMS (USB 1-4)` (4 channels)
-- **PipeWire Audio Input:** `Dynacord PowerMate / CMS (MAS-L/R, AUX 1-2)` (4 channels)
-- PipeWire port names are `AUX0..AUX3`, in console order (stereo applications use the first pair):
+Every input and output can be selected on its own, in the desktop sound settings and in applications:
 
-  | Port | Playback | Capture |
-  | :--- | :--- | :--- |
-  | `AUX0` / `AUX1` | `USB 1` / `USB 2` | `MAS-L / MON 1` / `MAS-R / MON 2` |
-  | `AUX2` / `AUX3` | `USB 3` / `USB 4` | `AUX 1` / `AUX 2` |
+| Inputs | Outputs |
+| :--- | :--- |
+| `Dynacord IN L/R (stereo)` — everyday use | `Dynacord OUT L/R, USB 1-2 (stereo)` — everyday use |
+| `Dynacord IN L (mono)`, `Dynacord IN R (mono)` | `Dynacord OUT L, USB 1 (mono)`, `Dynacord OUT R, USB 2 (mono)` |
+| `Dynacord IN AUX 1-2 (stereo)` | `Dynacord OUT USB 3-4 (stereo)` |
+| `Dynacord IN AUX 1 (mono)`, `Dynacord IN AUX 2 (mono)` | `Dynacord OUT USB 3 (mono)`, `Dynacord OUT USB 4 (mono)` |
+| `Dynacord IN, all 4 channels (L, R, AUX 1, AUX 2)` — multitrack recording | `Dynacord OUT, all 4 channels (USB 1-4)` — multitrack playback |
+
+- They can be used at the same time; several applications may share a channel.
+- **Recording apps (DAWs):** use the *all 4 channels* devices. With JACK (`pw-jack <app>`) the ports are named `capture_L`, `capture_R`, `capture_AUX1`, `capture_AUX2` and `playback_USB1` to `playback_USB4`. Apps that use ALSA open the default device, so make the *all 4 channels* devices the default in the sound settings first.
+- Prefer a shorter list? `dynacord-usb config --devices main` keeps only the two *all 4 channels* devices.
+
+**Channels 3-4 depend on the console** (see "USB Record Routing" and "Digital Audio Interface" in the owner's manual):
+- Inputs 3-4 always carry two console buses: **AUX 1 / AUX 2**, or **AUX / MON** on the CMS 600-3, where `AUX 2` in the names above means MON. They are silent until you turn up that send on a channel *and* the bus's master fader.
+- Outputs 3-4 arrive at the second USB stereo input (Stereo 13-14 on the PowerMate 1000-3, 7-8 on the CMS 600-3). Raise its gain and fader.
+- Inputs 1-2 carry Master L/R in *Live* or MON 1/2 in *Studio* USB record routing.
+
 - **ALSA Sequencer MIDI (`aconnect -l`):** `Dynacord USB-MIDI` with ports `DYNACORD USB-MIDI` and `DYNACORD SystemCtrl`
 
 The console runs on its own crystal. The driver measures the offset and lets PipeWire's resampler follow it, so playback and capture stay click-free; when it stops it prints the measured offset and the number of rebuffers (gaps).
@@ -137,7 +147,7 @@ The console runs on its own crystal. The driver measures the offset and lets Pip
 dynacord-usb config                     # show
 dynacord-usb config --preset relaxed    # change and save
 ```
-Available: `--rate`, `--preset`, `--quantum`, `--buffer <ms|auto>` and `--priority <ask|always|never>`. Options given to `run` apply to that run only.
+Available: `--rate`, `--preset`, `--quantum`, `--buffer <ms|auto>`, `--priority <ask|always|never>` and `--devices <all|main>`. Options given to `run` apply to that run only.
 
 **Busy computers:** no extra packages or realtime permissions are needed; without them the driver queues more audio (24 ms). If the computer is still too busy and audio really drops out, it asks for your password once (`pkexec`) to raise its own priority until it stops. Use `--priority never` to turn that off.
 
@@ -171,6 +181,7 @@ Latency presets (`--preset`) match the official Control Panel (`CPLDynacordUSB.e
 ├── crates/
 │   ├── dynacord-proto/                          # #![no_std] zero-dep wire protocol & codecs
 │   └── dynacord-usb/                            # Linux usbdevfs + PipeWire + ALSA MIDI driver & CLI
+├── tests/vm/                                    # Simulated mixer: tests the driver without hardware
 ├── packaging/
 │   ├── 60-dynacord-usb.rules                    # Non-root udev rule for 0562:03eb
 │   ├── dynacord-usb.service                     # systemd --user service unit
