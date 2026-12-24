@@ -15,6 +15,8 @@ pub struct Settings {
     /// USB playback queue in ms; `None` = automatic.
     pub buffer_ms: Option<u32>,
     pub priority: PriorityMode,
+    /// Also offer every channel and pair as its own mono/stereo device.
+    pub split_devices: bool,
 }
 
 impl Default for Settings {
@@ -25,6 +27,7 @@ impl Default for Settings {
             quantum: 256,
             buffer_ms: None,
             priority: PriorityMode::Ask,
+            split_devices: true,
         }
     }
 }
@@ -75,6 +78,13 @@ impl Settings {
                 self.priority = PriorityMode::from_name(v)
                     .ok_or_else(|| format!("{} (ask, always, never)", bad()))?;
             }
+            "devices" => {
+                self.split_devices = match v {
+                    "all" => true,
+                    "main" => false,
+                    _ => return Err(format!("{} (all, main)", bad())),
+                };
+            }
             _ => return Err(format!("Unknown setting '{key}'")),
         }
         Ok(())
@@ -106,13 +116,14 @@ impl Settings {
 
     pub fn to_text(self) -> String {
         format!(
-            "rate = {}\npreset = {}\nquantum = {}\nbuffer = {}\npriority = {}\n",
+            "rate = {}\npreset = {}\nquantum = {}\nbuffer = {}\npriority = {}\ndevices = {}\n",
             self.rate.as_u32(),
             self.preset.label().to_ascii_lowercase().replace(' ', "-"),
             self.quantum,
             self.buffer_ms
                 .map_or_else(|| "auto".to_string(), |ms| ms.to_string()),
-            self.priority.label()
+            self.priority.label(),
+            if self.split_devices { "all" } else { "main" }
         )
     }
 
@@ -140,6 +151,7 @@ mod tests {
                 ("quantum", "512"),
                 ("buffer", "15"),
                 ("priority", "never"),
+                ("devices", "main"),
             ] {
                 a.set(k, v).unwrap();
             }

@@ -80,6 +80,8 @@ COMMON OPTIONS (defaults come from the saved settings, see `config`):
   --buffer <MS|auto>    USB queue length. More = safer, less = lower delay (default: auto)
   --priority <MODE>     If the PC is too busy for clean audio: ask (default) = ask for the
                         password once after dropouts, always = ask at start, never
+  --devices <all|main>  all (default) = also show each channel and pair as its own device,
+                        main = only the two four-channel devices
 
 RUN OPTIONS:
   --backend <KIND>      auto (default), pipewire, alsa, none
@@ -141,6 +143,7 @@ fn run_daemon(
         rate,
         preset,
         quantum,
+        split_devices,
         ..
     } = settings;
     let mut waited_msg_printed = false;
@@ -207,7 +210,13 @@ fn run_daemon(
 
         match backend {
             AudioBackendKind::Auto => {
-                match PipeWireBridge::start(speed, effective_rate, quantum, Arc::clone(&queues)) {
+                match PipeWireBridge::start(
+                    speed,
+                    effective_rate,
+                    quantum,
+                    split_devices,
+                    Arc::clone(&queues),
+                ) {
                     Ok(pw) => {
                         eprintln!(
                             "[dynacord-usb] PipeWire Audio active: {}ch @ {} Hz (quantum={} fr)",
@@ -231,8 +240,13 @@ fn run_daemon(
                 }
             }
             AudioBackendKind::PipeWire => {
-                let pw =
-                    PipeWireBridge::start(speed, effective_rate, quantum, Arc::clone(&queues))?;
+                let pw = PipeWireBridge::start(
+                    speed,
+                    effective_rate,
+                    quantum,
+                    split_devices,
+                    Arc::clone(&queues),
+                )?;
                 eprintln!(
                     "[dynacord-usb] PipeWire Audio active: {}ch @ {} Hz (quantum={} fr)",
                     speed.channels(),
@@ -409,7 +423,7 @@ fn main() -> ExitCode {
     while i < args.len() {
         let a = args[i].as_str();
         let parsed: Result<(), String> = match a {
-            "--rate" | "--preset" | "--quantum" | "--buffer" | "--priority" => {
+            "--rate" | "--preset" | "--quantum" | "--buffer" | "--priority" | "--devices" => {
                 next_arg(&args, &mut i, a).and_then(|v| settings.set(&a[2..], &v))
             }
             "--backend" => next_arg(&args, &mut i, a).and_then(|v| {
