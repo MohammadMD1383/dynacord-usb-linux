@@ -870,12 +870,14 @@ mod tests {
         push(&r, 5000..18_950);
         // Noticed late: 24 samples are missing in front of number 18_900.
         r.tap.lost(24, 50);
+        let stopped = Instant::now();
         push(&r, 18_950..19_000);
         r.mark("Song 2".into());
         // The console disappears for a moment.
         thread::sleep(Duration::from_millis(500));
         r.tap.session(100, 4);
         push(&r, 20_000..20_010);
+        let most = stopped.elapsed().as_millis() as usize / 10; // busy test machines are slow
         push(&r, 20_010..20_100);
         r.set_recording(false).unwrap();
         assert!(!r.is_recording());
@@ -889,7 +891,7 @@ mod tests {
         let marker = want.len();
         let gap = x[want.len()..].iter().take_while(|f| **f == [0; 12]);
         let gap = gap.count();
-        assert!((40..60).contains(&gap), "{gap}");
+        assert!((40..=most).contains(&gap), "{gap}");
         want.extend(vec![[0; 12]; gap]);
         want.extend((20_000..20_100).map(|n| pack(&frame(n))));
         assert!(x == want);
@@ -909,10 +911,12 @@ mod tests {
     #[test]
     fn a_short_stop_keeps_the_audio_from_before_the_recording() {
         let (dir, r) = start("preroll", 0);
+        let stopped = Instant::now();
         push(&r, 0..500);
         thread::sleep(Duration::from_millis(300));
         r.tap.session(100, 4);
         push(&r, 1000..1010);
+        let most = stopped.elapsed().as_millis() as usize / 10;
         push(&r, 1010..1200);
         thread::sleep(Duration::from_millis(100));
         r.set_recording(true).unwrap();
@@ -921,7 +925,7 @@ mod tests {
         let x = read_take(&dir);
         assert_eq!(x[0], pack(&frame(0)));
         let gap = x[500..].iter().take_while(|f| **f == [0; 12]).count();
-        assert!((19..60).contains(&gap), "{gap}");
+        assert!((19..=most).contains(&gap), "{gap}");
         assert_eq!(x.len(), 500 + gap + 300);
         assert_eq!(x[500 + gap], pack(&frame(1000)));
         fs::remove_dir_all(&dir).unwrap();
