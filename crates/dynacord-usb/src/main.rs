@@ -223,7 +223,7 @@ impl PipeWireKeeper {
         let (service, queues, stopped) =
             (Arc::clone(service), Arc::clone(queues), Arc::clone(&stop));
         let thread = thread::spawn(move || {
-            let mut ticks = 0u32;
+            let (mut ticks, mut failed) = (0u32, 0u32);
             while !stopped.load(Ordering::Relaxed) {
                 thread::sleep(Duration::from_millis(50));
                 if queues.backend_failed.swap(false, Ordering::AcqRel) {
@@ -233,8 +233,13 @@ impl PipeWireKeeper {
                     ticks = 0;
                 }
                 ticks += 1;
-                if bridge.is_none() && ticks % 20 == 0 {
+                // Each attempt asks RTKit for priority, and it refuses a user who asks too often. That
+                // would leave PipeWire itself without priority when it comes back.
+                let pause = if failed < 3 { 20 } else { 100 };
+                if bridge.is_none() && ticks >= pause {
+                    ticks = 0;
                     bridge = connect().ok();
+                    failed = if bridge.is_some() { 0 } else { failed + 1 };
                     if bridge.is_some() {
                         service.set_audio_server(None);
                     }
@@ -294,6 +299,8 @@ fn run_sessions(
     // A sample rate that this console refused.
     let mut refused_rate: Option<SampleRate> = None;
     let mut last_open_error = String::new();
+    // Failed starts in a row.
+    let mut failed_starts = 0u64;
 
     while !stop_flag.load(Ordering::Relaxed) {
         // Before reading the settings, so that a change made from here on restarts the session.
@@ -319,6 +326,7 @@ fn run_sessions(
                 ));
             }
             refused_rate = None;
+            failed_starts = 0;
             if !waited_msg_printed {
                 eprintln!("[dynacord-usb] Waiting for Dynacord PowerMate 3 / CMS 3 (0562:03eb). Not found? Switch the mixer off, connect USB, switch it on.");
                 service.set_message("Waiting for the console");
@@ -513,6 +521,11 @@ fn run_sessions(
         let res =
             stream_until_stopped(service, &mut dev, cfg, &queues, console_margin_ms.is_some());
         let received = queues.stats.capture_frames.load(Ordering::Relaxed) > 0;
+        failed_starts = if res.is_err() && !received {
+            failed_starts + 1
+        } else {
+            0
+        };
         match &res {
             Err(e) if is_silence(e) && !received => silent_sessions += 1,
             Err(e) if e.kind() == io::ErrorKind::Unsupported && effective_rate == rate => {
@@ -566,8 +579,11 @@ fn run_sessions(
         if once || stop_flag.load(Ordering::Relaxed) {
             break;
         }
-        if !service.interrupt.load(Ordering::Relaxed) {
-            thread::sleep(Duration::from_secs(1));
+        // Slower after several failures: each start asks RTKit for priority, and it refuses a user
+        // who asks more than 25 times in 20 s.
+        let until = Instant::now() + Duration::from_secs(failed_starts.clamp(3, 7) - 2);
+        while Instant::now() < until && !service.interrupt.load(Ordering::Relaxed) {
+            thread::sleep(Duration::from_millis(50));
         }
     }
 
@@ -589,8 +605,8 @@ fn stream_until_stopped(
     queues: &Arc<StreamQueues>,
     console_clock: bool,
 ) -> io::Result<SessionSummary> {
-    /// Pauses in ms after halts in quick succession.
-    const PAUSE_MS: [u64; 6] = [120, 500, 1000, 2000, 5000, 10_000];
+    /// Pauses in ms after halts in quick succession. The sound is off meanwhile, so they are short.
+    const PAUSE_MS: [u64; 4] = [120, 500, 1000, 2000];
     let mut halts = 0usize;
     loop {
         let started = Instant::now();
@@ -599,7 +615,7 @@ fn stream_until_stopped(
         let received = queues.stats.capture_frames.load(Ordering::Relaxed) > 0;
         match &res {
             Err(e) if is_silence(e) && received => {
-                if started.elapsed() > Duration::from_secs(60) {
+                if started.elapsed() > Duration::from_secs(5) {
                     halts = 0;
                 }
                 let mut pause = PAUSE_MS[halts.min(PAUSE_MS.len() - 1)];
@@ -616,8 +632,9 @@ fn stream_until_stopped(
                     }
                     thread::sleep(Duration::from_millis(20));
                 }
-                // The console worked before, so it must come back.
-                cfg.silent_after = Some(Duration::from_secs(1));
+                // The console worked before, so it must come back. Nobody has measured how long that
+                // can take, so wait longer each time.
+                cfg.silent_after = Some(Duration::from_secs(halts.min(4) as u64));
             }
             _ => return res,
         }

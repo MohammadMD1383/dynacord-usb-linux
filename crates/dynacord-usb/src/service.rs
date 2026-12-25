@@ -142,9 +142,9 @@ impl Session {
         let [input, output] = self.progress;
         let limit = if self.connected { SILENT } else { SILENT_START };
         if now.saturating_duration_since(input.1) >= limit {
-            Some("The console sends no sound. Switch it off and on again")
+            Some("The console sends no sound. If this goes on, switch it off and on")
         } else if now.saturating_duration_since(output.1) >= limit {
-            Some("The console takes no sound. Switch it off and on again")
+            Some("The console takes no sound. If this goes on, switch it off and on")
         } else {
             None
         }

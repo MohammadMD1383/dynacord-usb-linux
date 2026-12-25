@@ -242,6 +242,13 @@ impl LossDetector {
         self.suspect = self.suspect.max(Some((late, captured_frames)));
     }
 
+    /// Frames that should have arrived by `now` but did not, and were not reported by
+    /// [`Self::update`]. For the end of a session. `None` during start-up.
+    pub fn missing(&self, now: Duration, captured_frames: u64) -> Option<u64> {
+        let due = self.baseline? + now.as_secs_f64() * self.rate;
+        Some((due - captured_frames as f64).max(0.0) as u64)
+    }
+
     /// Call after each batch of capture transfers. Returns newly found lost frames.
     pub fn update(&mut self, now: Duration, captured_frames: u64) -> Option<Loss> {
         self.best = self

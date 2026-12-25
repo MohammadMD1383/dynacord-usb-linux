@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::{sleep, spawn, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use dynacord_proto::{LatencyPreset, SampleRate};
 
@@ -303,6 +303,47 @@ fn a_halted_console_starts_again_without_losing_the_backend() {
         queues.playback_audio.push_slice(&[[1 << 20; 4]; 1000]);
     }
     assert_eq!(queues.stats.halts.load(Ordering::Relaxed), 2);
+}
+
+/// The way a real console halts: the computer is busy, so its output runs dry.
+#[test]
+fn the_time_in_which_the_computer_was_blocked_stays_in_the_recording() {
+    let cfg = config(SampleRate::Hz48000, LatencyPreset::Normal);
+    let console = VirtualConsole::new(Source::Tones, 0.0);
+    let tap = Arc::new(Tap::with_capacity(1 << 20));
+    let queues = StreamQueues::with_tap(Some(Arc::clone(&tap)));
+    let mut dev = UsbDevice::open(console.discovered()).unwrap();
+    let begin = Instant::now();
+    // Runs on the USB thread.
+    let blocked = AtomicBool::new(false);
+    *queues.on_capture.lock().unwrap() = Some(Box::new(move || {
+        if begin.elapsed() > Duration::from_millis(1200) && !blocked.swap(true, Ordering::Relaxed) {
+            sleep(Duration::from_millis(400));
+        }
+    }));
+    let stop = Arc::new(AtomicBool::new(false));
+    let err = run_usb_streaming_session(&mut dev, cfg, Arc::clone(&queues), Arc::clone(&stop));
+    assert_eq!(err.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            sleep(Duration::from_millis(500));
+            stop.store(true, Ordering::Relaxed);
+        });
+        run_usb_streaming_session(&mut dev, cfg, Arc::clone(&queues), Arc::clone(&stop)).unwrap();
+    });
+    let real = begin.elapsed().as_secs_f64();
+    let mut frames = tap.audio.available_read() as u64;
+    while let Some(n) = tap.notes.pop_one() {
+        if let Event::Gap(n) | Event::Lost(n) = n.event {
+            frames += n;
+        }
+    }
+    // The start of the first session takes about 0.1 s.
+    let recorded = frames as f64 / 48_000.0;
+    assert!(
+        (0.05..0.25).contains(&(real - recorded)),
+        "{recorded} of {real} s"
+    );
 }
 
 #[test]

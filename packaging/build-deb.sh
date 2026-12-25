@@ -57,6 +57,7 @@ Priority: optional
 Architecture: ${DEB_ARCH}
 Installed-Size: ${INSTALLED_KB}
 Depends: libc6 (>= 2.35), libpipewire-0.3-0t64 | libpipewire-0.3-0, libasound2t64 | libasound2
+Recommends: rtkit
 Maintainer: MohammadMD1383 <https://github.com/MohammadMD1383/dynacord-usb-linux>
 Homepage: https://github.com/MohammadMD1383/dynacord-usb-linux
 Description: Linux userspace USB Audio & dual-port MIDI driver for Dynacord PowerMate 3 / CMS 3

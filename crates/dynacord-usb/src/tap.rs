@@ -2,6 +2,7 @@
 //! the disk does, the USB thread only writes to memory that was reserved at the start.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::time::Duration;
 
 use crate::ringbuf::{AudioRing, SpscRing};
 
@@ -108,6 +109,14 @@ impl Tap {
     pub fn lost(&self, frames: u64, ago: u64) {
         let at = self.audio.written().wrapping_sub(ago as usize);
         self.note(at, Event::Lost(frames));
+    }
+
+    /// The stream ends, and the last sample is this old. After the computer was busy that can be
+    /// long before the last [`Self::push`]; the next gap begins there.
+    pub fn ended(&self, age: Duration) {
+        let end = now_ns().saturating_sub(age.as_nanos() as u64);
+        let last = self.last_push_ns.load(Ordering::Relaxed);
+        self.last_push_ns.store(last.min(end), Ordering::Relaxed);
     }
 }
 

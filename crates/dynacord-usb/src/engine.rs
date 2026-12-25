@@ -996,7 +996,7 @@ pub fn run_usb_streaming_session(
                             queues
                                 .stats
                                 .capture_urb_errors
-                                .store(capture_urb_errors, Ordering::Relaxed);
+                                .fetch_add(1, Ordering::Relaxed);
                             if st == -libc::ENODEV || st == -libc::ESHUTDOWN {
                                 disconnected = true;
                                 break;
@@ -1034,7 +1034,7 @@ pub fn run_usb_streaming_session(
                             queues
                                 .stats
                                 .playback_urb_errors
-                                .store(playback_urb_errors, Ordering::Relaxed);
+                                .fetch_add(1, Ordering::Relaxed);
                             if st == -libc::ENODEV || st == -libc::ESHUTDOWN {
                                 disconnected = true;
                                 break;
@@ -1212,6 +1212,16 @@ pub fn run_usb_streaming_session(
 
     // Let the backend build a new cushion if the stream goes on.
     queues.playback_running.store(false, Ordering::Release);
+    // A console that halts because this computer was busy sends nothing any more that would show how
+    // much is missing. Without this the recording gets shorter each time.
+    if let Some(tap) = &queues.tap {
+        let now = hardware_time() - hw_started;
+        if let Some(frames) = loss.missing(now, total_capture_frames) {
+            tap.ended(Duration::from_secs_f64(
+                frames as f64 / cfg.sample_rate.as_u32() as f64,
+            ));
+        }
+    }
 
     // Clean teardown: discard & reap all in-flight URBs, then return interfaces to Alt Setting 0
     cancel_and_drain_urblist(
