@@ -26,8 +26,8 @@ jobs:
             os: ubuntu-24.04
             deb_arch: amd64
             tar_suffix: linux-x86_64
-          - label: Ubuntu 24.04 ARM64 (aarch64)
-            os: ubuntu-24.04-arm
+          - label: Ubuntu 22.04 ARM64 (aarch64)
+            os: ubuntu-22.04-arm
             deb_arch: arm64
             tar_suffix: linux-aarch64
 
@@ -88,3 +88,38 @@ jobs:
           tar -tzf "dist/dynacord-usb-ci-test-${{ matrix.tar_suffix }}.tar.gz"
           dpkg-deb --info "dist/dynacord-usb_0.1.0_${{ matrix.deb_arch }}.deb"
           dpkg-deb --contents "dist/dynacord-usb_0.1.0_${{ matrix.deb_arch }}.deb"
+
+  control-center:
+    name: Control center (GTK)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/control-center
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install GTK development headers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential pkg-config libadwaita-1-dev desktop-file-utils shellcheck
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/control-center
+
+      - name: Check, build and package
+        run: |
+          cargo fmt -- --check
+          cargo clippy --locked -- -D warnings
+          cargo build --release --locked
+          desktop-file-validate data/*.desktop
+          shellcheck install.sh package.sh
+          ./package.sh 0.1.0 amd64 linux-x86_64 dist
+          dpkg-deb --contents dist/*.deb

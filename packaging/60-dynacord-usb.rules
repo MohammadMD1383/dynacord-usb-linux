@@ -1,4 +1,6 @@
 # Dynacord PowerMate 3 / CMS 3 USB Digital Audio & MIDI Interface (VID 0562, PID 03EB)
 # Grants non-root local user USB access via systemd-logind uaccess (plus plugdev/audio fallback)
-# without touching or blacklisting any kernel driver for other audio devices.
-SUBSYSTEM=="usb", ATTR{idVendor}=="0562", ATTR{idProduct}=="03eb", MODE="0660", GROUP="audio", TAG+="uaccess"
+# without touching or blacklisting any kernel driver for other audio devices, and starts the driver.
+SUBSYSTEM=="usb", ATTR{idVendor}=="0562", ATTR{idProduct}=="03eb", MODE="0660", TAG+="uaccess", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="dynacord-usb.service"
+# On its own line: a system without this group ignores the whole line.
+SUBSYSTEM=="usb", ATTR{idVendor}=="0562", ATTR{idProduct}=="03eb", GROUP="audio"

@@ -18,6 +18,8 @@ use dynacord_proto::control::{self, SetupPacket};
 use dynacord_proto::descriptor::{ParsedDescriptors, ResolvedEndpoints};
 use dynacord_proto::{BusSpeed, PID_DYNACORD, VID_DYNACORD};
 
+use crate::virtual_usb;
+
 // ---------------------------------------------------------------------------
 // Linux <asm-generic/ioctl.h> & <linux/usbdevice_fs.h> UAPI definitions
 // ---------------------------------------------------------------------------
@@ -54,31 +56,31 @@ const fn iowr<T>(ty: u8, nr: u8) -> libc::c_ulong {
     ioc(IOC_READ | IOC_WRITE, ty, nr, std::mem::size_of::<T>())
 }
 
-const USBDEVFS_MAGIC: u8 = b'U';
+pub const USBDEVFS_MAGIC: u8 = b'U';
 
 pub const USBDEVFS_URB_ISO_ASAP: c_uint = 0x02;
 pub const USBDEVFS_URB_TYPE_ISO: u8 = 0;
 pub const USBDEVFS_URB_TYPE_INTERRUPT: u8 = 1;
 pub const USBDEVFS_URB_TYPE_BULK: u8 = 3;
 
-const USBDEVFS_DISCONNECT_CLAIM_EXCEPT_DRIVER: c_uint = 0x02;
-const USBDEVFS_MAXDRIVERNAME: usize = 255;
+pub const USBDEVFS_DISCONNECT_CLAIM_EXCEPT_DRIVER: c_uint = 0x02;
+pub const USBDEVFS_MAXDRIVERNAME: usize = 255;
 
 #[repr(C)]
-struct UsbdevfsCtrlTransfer {
-    b_request_type: u8,
-    b_request: u8,
-    w_value: u16,
-    w_index: u16,
-    w_length: u16,
-    timeout: u32,
-    data: *mut c_void,
+pub struct UsbdevfsCtrlTransfer {
+    pub b_request_type: u8,
+    pub b_request: u8,
+    pub w_value: u16,
+    pub w_index: u16,
+    pub w_length: u16,
+    pub timeout: u32,
+    pub data: *mut c_void,
 }
 
 #[repr(C)]
-struct UsbdevfsSetInterface {
-    interface: c_uint,
-    altsetting: c_uint,
+pub struct UsbdevfsSetInterface {
+    pub interface: c_uint,
+    pub altsetting: c_uint,
 }
 
 #[repr(C)]
@@ -120,25 +122,48 @@ pub struct UsbdevfsUrb {
     // Followed immediately in memory by `number_of_packets` `UsbdevfsIsoPacketDesc` elements.
 }
 
-const USBDEVFS_CONTROL: libc::c_ulong = iowr::<UsbdevfsCtrlTransfer>(USBDEVFS_MAGIC, 0);
-const USBDEVFS_SETINTERFACE: libc::c_ulong = ior::<UsbdevfsSetInterface>(USBDEVFS_MAGIC, 4);
-const USBDEVFS_SETCONFIGURATION: libc::c_ulong = ior::<c_uint>(USBDEVFS_MAGIC, 5);
-const USBDEVFS_SUBMITURB: libc::c_ulong = ior::<UsbdevfsUrb>(USBDEVFS_MAGIC, 10);
-const USBDEVFS_DISCARDURB: libc::c_ulong = io_nr(USBDEVFS_MAGIC, 11);
-const USBDEVFS_REAPURB: libc::c_ulong = iow::<*mut c_void>(USBDEVFS_MAGIC, 12);
-const USBDEVFS_REAPURBNDELAY: libc::c_ulong = iow::<*mut c_void>(USBDEVFS_MAGIC, 13);
-const USBDEVFS_CLAIMINTERFACE: libc::c_ulong = ior::<c_uint>(USBDEVFS_MAGIC, 15);
-const USBDEVFS_RELEASEINTERFACE: libc::c_ulong = ior::<c_uint>(USBDEVFS_MAGIC, 16);
-const USBDEVFS_IOCTL: libc::c_ulong = iowr::<UsbdevfsIoctl>(USBDEVFS_MAGIC, 18);
-const USBDEVFS_RESET: libc::c_ulong = io_nr(USBDEVFS_MAGIC, 20);
-const USBDEVFS_CLEAR_HALT: libc::c_ulong = ior::<c_uint>(USBDEVFS_MAGIC, 21);
-const USBDEVFS_DISCONNECT: libc::c_ulong = io_nr(USBDEVFS_MAGIC, 22);
-const USBDEVFS_DISCONNECT_CLAIM: libc::c_ulong = ior::<UsbdevfsDisconnectClaim>(USBDEVFS_MAGIC, 27);
-const USBDEVFS_GET_SPEED: libc::c_ulong = io_nr(USBDEVFS_MAGIC, 31);
+pub const USBDEVFS_CONTROL: libc::c_ulong = iowr::<UsbdevfsCtrlTransfer>(USBDEVFS_MAGIC, 0);
+pub const USBDEVFS_SETINTERFACE: libc::c_ulong = ior::<UsbdevfsSetInterface>(USBDEVFS_MAGIC, 4);
+pub const USBDEVFS_SETCONFIGURATION: libc::c_ulong = ior::<c_uint>(USBDEVFS_MAGIC, 5);
+pub const USBDEVFS_SUBMITURB: libc::c_ulong = ior::<UsbdevfsUrb>(USBDEVFS_MAGIC, 10);
+pub const USBDEVFS_DISCARDURB: libc::c_ulong = io_nr(USBDEVFS_MAGIC, 11);
+pub const USBDEVFS_REAPURB: libc::c_ulong = iow::<*mut c_void>(USBDEVFS_MAGIC, 12);
+pub const USBDEVFS_REAPURBNDELAY: libc::c_ulong = iow::<*mut c_void>(USBDEVFS_MAGIC, 13);
+pub const USBDEVFS_CLAIMINTERFACE: libc::c_ulong = ior::<c_uint>(USBDEVFS_MAGIC, 15);
+pub const USBDEVFS_RELEASEINTERFACE: libc::c_ulong = ior::<c_uint>(USBDEVFS_MAGIC, 16);
+pub const USBDEVFS_IOCTL: libc::c_ulong = iowr::<UsbdevfsIoctl>(USBDEVFS_MAGIC, 18);
+pub const USBDEVFS_RESET: libc::c_ulong = io_nr(USBDEVFS_MAGIC, 20);
+pub const USBDEVFS_CLEAR_HALT: libc::c_ulong = ior::<c_uint>(USBDEVFS_MAGIC, 21);
+pub const USBDEVFS_DISCONNECT: libc::c_ulong = io_nr(USBDEVFS_MAGIC, 22);
+pub const USBDEVFS_DISCONNECT_CLAIM: libc::c_ulong =
+    ior::<UsbdevfsDisconnectClaim>(USBDEVFS_MAGIC, 27);
+pub const USBDEVFS_GET_SPEED: libc::c_ulong = io_nr(USBDEVFS_MAGIC, 31);
 
 // Linux <linux/usb/ch9.h> enum usb_device_speed
 const USB_SPEED_FULL: c_int = 2;
-const USB_SPEED_HIGH: c_int = 3;
+pub const USB_SPEED_HIGH: c_int = 3;
+
+/// `ioctl` on a USB device node, or the same request answered by a [`virtual_usb`] console.
+///
+/// # Safety
+/// `arg` must be valid for `req`.
+unsafe fn usb_ioctl<T>(fd: RawFd, req: libc::c_ulong, arg: *mut T) -> c_int {
+    if let Some(console) = virtual_usb::lookup(fd) {
+        return console.ioctl(req, arg as *mut c_void).unwrap_or_else(|e| {
+            *libc::__errno_location() = e.raw_os_error().unwrap_or(libc::EIO);
+            -1
+        });
+    }
+    libc::ioctl(fd, req as _, arg)
+}
+
+/// The packet descriptors that follow a URB in memory.
+///
+/// # Safety
+/// `urb` must have been allocated by [`AsyncUrb::new`].
+pub unsafe fn iso_desc_ptr(urb: *mut UsbdevfsUrb) -> *mut UsbdevfsIsoPacketDesc {
+    (urb as *mut u8).add(std::mem::size_of::<UsbdevfsUrb>()) as *mut UsbdevfsIsoPacketDesc
+}
 
 // ---------------------------------------------------------------------------
 // Sysfs discovery
@@ -167,8 +192,53 @@ fn read_sysfs_trimmed(dir: &Path, file: &str) -> Option<String> {
         .map(|s| s.trim().to_string())
 }
 
+/// Every USB device of the manufacturer, for people who own another model.
+pub fn list_vendor_devices() -> Vec<String> {
+    let Ok(dir) = fs::read_dir("/sys/bus/usb/devices") else {
+        return Vec::new();
+    };
+    let vendor = format!("{VID_DYNACORD:04x}");
+    dir.flatten()
+        .map(|e| e.path())
+        .filter(|p| read_sysfs_trimmed(p, "idVendor").as_deref() == Some(vendor.as_str()))
+        .map(|p| {
+            let get = |name| read_sysfs_trimmed(&p, name).unwrap_or_default();
+            format!(
+                "{vendor}:{} {} {} (version {}, {} Mbps)",
+                get("idProduct"),
+                get("manufacturer"),
+                get("product"),
+                get("bcdDevice"),
+                get("speed")
+            )
+        })
+        .collect()
+}
+
+/// Newer consoles (CMS 600-3 with HW:03) follow the USB audio standard.
+fn is_class_compliant(descriptors: &[u8]) -> bool {
+    const INTERFACE: u8 = 4;
+    const CLASS_AUDIO: u8 = 1;
+    let mut rest = descriptors;
+    while rest.len() >= 2 && rest[0] >= 2 && rest.len() >= rest[0] as usize {
+        let (d, next) = rest.split_at(rest[0] as usize);
+        if d[1] == INTERFACE && d.len() >= 9 && d[2] == 0 {
+            return d[5] == CLASS_AUDIO;
+        }
+        rest = next;
+    }
+    false
+}
+
 /// Scan `/sys/bus/usb/devices` for connected Dynacord `0562:03eb` interfaces.
 pub fn find_dynacord_devices() -> io::Result<Vec<DiscoveredDevice>> {
+    if let Some(console) = virtual_usb::installed() {
+        return Ok(console
+            .is_plugged()
+            .then(|| console.discovered())
+            .into_iter()
+            .collect());
+    }
     let mut found = Vec::new();
     let root = Path::new("/sys/bus/usb/devices");
     if !root.exists() {
@@ -257,17 +327,26 @@ pub struct UsbDevice {
 impl UsbDevice {
     /// Open the discovered Dynacord device, read descriptors, verify speed, and resolve endpoints.
     pub fn open(mut info: DiscoveredDevice) -> io::Result<Self> {
+        if is_class_compliant(&info.raw_descriptors) {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "Linux supports this mixer directly. Remove dynacord-usb and connect the mixer again",
+            ));
+        }
         let c_path = CString::new(info.dev_node.to_string_lossy().as_bytes())
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "invalid USB device path"))?;
 
-        let fd = unsafe { libc::open(c_path.as_ptr(), libc::O_RDWR | libc::O_CLOEXEC) };
+        let fd = match virtual_usb::open(&info.dev_node) {
+            Some(res) => res?,
+            None => unsafe { libc::open(c_path.as_ptr(), libc::O_RDWR | libc::O_CLOEXEC) },
+        };
         if fd < 0 {
             let err = io::Error::last_os_error();
             if err.kind() == io::ErrorKind::PermissionDenied {
                 return Err(io::Error::new(
                     io::ErrorKind::PermissionDenied,
                     format!(
-                        "Permission denied opening {}. Install packaging/60-dynacord-usb.rules (and replug the device) or run with appropriate USB permissions.",
+                        "no permission to open {}. Switch the mixer off, connect USB, switch it on. If that does not help, the udev rule is missing: install the package again, or packaging/60-dynacord-usb.rules",
                         info.dev_node.display()
                     ),
                 ));
@@ -276,7 +355,7 @@ impl UsbDevice {
         }
 
         // Cross-check operating speed via USBDEVFS_GET_SPEED (kernel >= 4.13)
-        let kspeed = unsafe { libc::ioctl(fd, USBDEVFS_GET_SPEED as _) };
+        let kspeed = unsafe { usb_ioctl(fd, USBDEVFS_GET_SPEED, ptr::null_mut::<c_void>()) };
         if kspeed == USB_SPEED_FULL {
             info.speed = BusSpeed::FullSpeed;
         } else if kspeed >= USB_SPEED_HIGH {
@@ -340,10 +419,10 @@ impl UsbDevice {
                 ioctl_code: USBDEVFS_DISCONNECT as c_int,
                 data: ptr::null_mut(),
             };
-            unsafe { libc::ioctl(self.fd, USBDEVFS_IOCTL as _, &mut cmd) };
+            unsafe { usb_ioctl(self.fd, USBDEVFS_IOCTL, &mut cmd) };
         }
         let mut cfg: c_uint = config_val as c_uint;
-        let rc = unsafe { libc::ioctl(self.fd, USBDEVFS_SETCONFIGURATION as _, &mut cfg) };
+        let rc = unsafe { usb_ioctl(self.fd, USBDEVFS_SETCONFIGURATION, &mut cfg) };
         if rc < 0 {
             return Err(io::Error::last_os_error());
         }
@@ -367,7 +446,7 @@ impl UsbDevice {
             dc.driver[i] = *b as c_char;
         }
 
-        let rc = unsafe { libc::ioctl(self.fd, USBDEVFS_DISCONNECT_CLAIM as _, &mut dc) };
+        let rc = unsafe { usb_ioctl(self.fd, USBDEVFS_DISCONNECT_CLAIM, &mut dc) };
         if rc < 0 {
             let err = io::Error::last_os_error();
             // Fallback for very old kernels without USBDEVFS_DISCONNECT_CLAIM
@@ -378,10 +457,10 @@ impl UsbDevice {
                     data: ptr::null_mut(),
                 };
                 unsafe {
-                    libc::ioctl(self.fd, USBDEVFS_IOCTL as _, &mut cmd);
+                    usb_ioctl(self.fd, USBDEVFS_IOCTL, &mut cmd);
                 }
                 let mut iface: c_uint = ifno as c_uint;
-                let rc2 = unsafe { libc::ioctl(self.fd, USBDEVFS_CLAIMINTERFACE as _, &mut iface) };
+                let rc2 = unsafe { usb_ioctl(self.fd, USBDEVFS_CLAIMINTERFACE, &mut iface) };
                 if rc2 < 0 {
                     return Err(io::Error::last_os_error());
                 }
@@ -400,9 +479,28 @@ impl UsbDevice {
             interface: ifno as c_uint,
             altsetting: alt as c_uint,
         };
-        let rc = unsafe { libc::ioctl(self.fd, USBDEVFS_SETINTERFACE as _, &mut si) };
+        let rc = unsafe { usb_ioctl(self.fd, USBDEVFS_SETINTERFACE, &mut si) };
         if rc < 0 {
             return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    /// Claim the audio/MIDI interfaces. Fails with `AddrInUse` if another program has them.
+    pub fn claim_all(&mut self) -> io::Result<()> {
+        let eps = self.endpoints;
+        self.set_configuration(eps.configuration_value)?;
+        for ifno in [eps.out_interface, eps.in_interface] {
+            self.disconnect_and_claim(ifno).map_err(|e| {
+                if e.raw_os_error() != Some(libc::EBUSY) {
+                    return e;
+                }
+                io::Error::new(
+                    io::ErrorKind::AddrInUse,
+                    "another program is using the mixer, usually the background service. \
+                     Stop it first: systemctl --user stop dynacord-usb",
+                )
+            })?;
         }
         Ok(())
     }
@@ -410,11 +508,7 @@ impl UsbDevice {
     /// Claim and activate the resolved audio/MIDI interfaces & alt settings.
     pub fn configure_and_claim_all(&mut self) -> io::Result<()> {
         let eps = self.endpoints;
-        self.set_configuration(eps.configuration_value)?;
-        self.disconnect_and_claim(eps.out_interface)?;
-        if eps.in_interface != eps.out_interface {
-            self.disconnect_and_claim(eps.in_interface)?;
-        }
+        self.claim_all()?;
         self.set_interface(eps.out_interface, eps.out_alt_setting)?;
         if eps.in_interface != eps.out_interface || eps.in_alt_setting != eps.out_alt_setting {
             self.set_interface(eps.in_interface, eps.in_alt_setting)?;
@@ -437,14 +531,25 @@ impl UsbDevice {
     /// before arming. The in-tree Linux driver for the sibling TASCAM US-144MKII does the same.
     pub fn prepare_streaming(&self, rate: dynacord_proto::SampleRate) -> io::Result<()> {
         self.init_internal_clock()?;
-        self.set_sample_rate(rate)?;
+        self.set_sample_rate(rate)
+            .map_err(|e| match e.raw_os_error() {
+                Some(libc::EPIPE) => io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    format!("the console does not accept {} Hz", rate.as_u32()),
+                ),
+                _ => e,
+            })?;
         let in_ep = self.endpoints.audio_in.address;
         if let Ok(hz) = self.get_endpoint_sample_rate(in_ep) {
             if hz != rate.as_u32() {
-                eprintln!(
-                    "[dynacord-usb] Warning: device reports {hz} Hz after requesting {} Hz",
+                let text = format!(
+                    "the console runs at {hz} Hz instead of {} Hz",
                     rate.as_u32()
                 );
+                if rate != dynacord_proto::SampleRate::Hz48000 {
+                    return Err(io::Error::new(io::ErrorKind::Unsupported, text));
+                }
+                eprintln!("[dynacord-usb] Warning: {text}");
             }
         }
         if self.endpoints.speed == BusSpeed::HighSpeed {
@@ -466,7 +571,7 @@ impl UsbDevice {
     /// Clear endpoint halt / toggle (`USB::resetPipe` equivalent).
     pub fn clear_halt(&self, ep_addr: u8) -> io::Result<()> {
         let mut ep: c_uint = ep_addr as c_uint;
-        let rc = unsafe { libc::ioctl(self.fd, USBDEVFS_CLEAR_HALT as _, &mut ep) };
+        let rc = unsafe { usb_ioctl(self.fd, USBDEVFS_CLEAR_HALT, &mut ep) };
         if rc < 0 {
             return Err(io::Error::last_os_error());
         }
@@ -475,7 +580,7 @@ impl UsbDevice {
 
     /// Perform a USB port reset (`fn_80005a2b0` equivalent).
     pub fn reset_device(&self) -> io::Result<()> {
-        let rc = unsafe { libc::ioctl(self.fd, USBDEVFS_RESET as _) };
+        let rc = unsafe { usb_ioctl(self.fd, USBDEVFS_RESET, ptr::null_mut::<c_void>()) };
         if rc < 0 {
             return Err(io::Error::last_os_error());
         }
@@ -502,7 +607,7 @@ impl UsbDevice {
                 data.as_mut_ptr() as *mut c_void
             },
         };
-        let rc = unsafe { libc::ioctl(self.fd, USBDEVFS_CONTROL as _, &mut ctrl) };
+        let rc = unsafe { usb_ioctl(self.fd, USBDEVFS_CONTROL, &mut ctrl) };
         if rc < 0 {
             Err(io::Error::last_os_error())
         } else {
@@ -645,9 +750,10 @@ impl Drop for UsbDevice {
         for &ifno in &self.claimed_interfaces {
             let mut iface: c_uint = ifno as c_uint;
             unsafe {
-                libc::ioctl(self.fd, USBDEVFS_RELEASEINTERFACE as _, &mut iface);
+                usb_ioctl(self.fd, USBDEVFS_RELEASEINTERFACE, &mut iface);
             }
         }
+        virtual_usb::close(self.fd);
         unsafe {
             libc::close(self.fd);
         }
@@ -795,7 +901,7 @@ impl AsyncUrb {
         u.buffer_length = transfer_len as c_int;
         u.number_of_packets = num_iso_packets as c_int;
 
-        let rc = unsafe { libc::ioctl(fd, USBDEVFS_SUBMITURB as _, self.ptr) };
+        let rc = unsafe { usb_ioctl(fd, USBDEVFS_SUBMITURB, self.ptr) };
         if rc < 0 {
             Err(io::Error::last_os_error())
         } else {
@@ -808,7 +914,7 @@ impl AsyncUrb {
     pub fn discard(&self, fd: RawFd) {
         if self.in_flight {
             unsafe {
-                libc::ioctl(fd, USBDEVFS_DISCARDURB as _, self.ptr);
+                usb_ioctl(fd, USBDEVFS_DISCARDURB, self.ptr);
             }
         }
     }
@@ -828,6 +934,9 @@ impl Drop for AsyncUrb {
 
 /// Poll the usbdevfs fd for completed URBs (`POLLOUT`) or disconnect (`POLLERR`/`POLLHUP`).
 pub fn poll_usb(fd: RawFd, timeout: Duration) -> io::Result<i16> {
+    if let Some(console) = virtual_usb::lookup(fd) {
+        return Ok(console.poll(timeout));
+    }
     let mut pfd = libc::pollfd {
         fd,
         events: libc::POLLOUT,
@@ -852,7 +961,7 @@ pub fn poll_usb(fd: RawFd, timeout: Duration) -> io::Result<i16> {
 /// Returns `Ok(None)` on `EAGAIN` (no more completed URBs right now).
 pub fn reap_urb_nonblocking(fd: RawFd) -> io::Result<Option<(UrbKind, usize)>> {
     let mut urb_ptr: *mut UsbdevfsUrb = ptr::null_mut();
-    let rc = unsafe { libc::ioctl(fd, USBDEVFS_REAPURBNDELAY as _, &mut urb_ptr) };
+    let rc = unsafe { usb_ioctl(fd, USBDEVFS_REAPURBNDELAY, &mut urb_ptr) };
     if rc < 0 {
         let err = io::Error::last_os_error();
         if err.raw_os_error() == Some(libc::EAGAIN) {
@@ -909,12 +1018,14 @@ pub fn cancel_and_drain_urblist(fd: RawFd, pools: &mut [&mut [AsyncUrb]], timeou
 
 /// Best-effort realtime scheduling (`SCHED_FIFO`) for the USB I/O thread.
 /// Silently falls back to normal priority if unprivileged (never fails!).
+/// Threads that this one starts later, for example PipeWire's, begin with normal priority.
 pub fn try_enable_realtime_priority(priority: i32) -> bool {
     unsafe {
         let param = libc::sched_param {
             sched_priority: priority,
         };
-        libc::pthread_setschedparam(libc::pthread_self(), libc::SCHED_FIFO, &param) == 0
+        let policy = libc::SCHED_FIFO | libc::SCHED_RESET_ON_FORK;
+        libc::pthread_setschedparam(libc::pthread_self(), policy, &param) == 0
     }
 }
 
@@ -922,7 +1033,7 @@ pub fn try_enable_realtime_priority(priority: i32) -> bool {
 #[allow(dead_code)]
 pub fn reap_urb_blocking(fd: RawFd) -> io::Result<Option<(UrbKind, usize)>> {
     let mut urb_ptr: *mut UsbdevfsUrb = ptr::null_mut();
-    let rc = unsafe { libc::ioctl(fd, USBDEVFS_REAPURB as _, &mut urb_ptr) };
+    let rc = unsafe { usb_ioctl(fd, USBDEVFS_REAPURB, &mut urb_ptr) };
     if rc < 0 {
         return Err(io::Error::last_os_error());
     }
@@ -936,6 +1047,16 @@ pub fn reap_urb_blocking(fd: RawFd) -> io::Result<Option<(UrbKind, usize)>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_class_compliant_console_is_left_to_linux() {
+        let mut d = virtual_usb::REAL_DESCRIPTORS.to_vec();
+        assert!(!is_class_compliant(&d));
+        let i = d.windows(3).position(|w| w == [9, 4, 0]).unwrap();
+        d[i + 5] = 1;
+        assert!(is_class_compliant(&d));
+        assert!(!is_class_compliant(&d[..i + 3]), "cut off");
+    }
 
     #[test]
     #[cfg(target_arch = "x86_64")]

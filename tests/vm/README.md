@@ -10,10 +10,12 @@ Tests the finished driver without a mixer. `mixer_sim.py` behaves like the USB s
 
 `<dyncrd_u.sys>` is in `vendor/windows-driver-2.9.95.2/x64_Win10/`. `selftest` and `extract` need `pip install unicorn pefile`. The header of `run_in_vm.sh` explains `<kernel_root>`.
 
+With `HALT=1`, the mixer behaves as a real one when the driver is late: it stops completely until the driver starts it again. This is off by default because a virtual machine without KVM is late all the time.
+
 To use the simulated mixer on your own desktop, with your own recording app:
 
 ```bash
-python3 tests/vm/mixer_sim.py serve                    # keep running
+python3 tests/vm/mixer_sim.py serve --halt             # keep running
 sudo modprobe vhci-hcd
 sudo python3 tests/vm/mixer_sim.py attach
 dynacord-usb run

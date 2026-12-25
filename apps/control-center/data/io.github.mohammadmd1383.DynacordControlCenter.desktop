@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Dynacord Control Center
+Comment=Levels, recorder and settings of the Dynacord USB driver
+Exec=dynacord-control-center
+Icon=io.github.mohammadmd1383.DynacordControlCenter
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;
+Keywords=mixer;recording;PowerMate;CMS;USB;
+StartupNotify=true

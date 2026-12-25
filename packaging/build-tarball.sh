@@ -42,6 +42,7 @@ install -m755 "${SCRIPT_DIR}/uninstall.sh" "${PKG_DIR}/packaging/uninstall.sh"
 install -m644 "${REPO_ROOT}/README.md" "${PKG_DIR}/README.md"
 install -m644 "${REPO_ROOT}/LICENSE" "${PKG_DIR}/LICENSE"
 install -m644 "${REPO_ROOT}/docs/dynacord_usb_audio_technical_paper.md" "${PKG_DIR}/docs/dynacord_usb_audio_technical_paper.md"
+install -m644 "${REPO_ROOT}/docs/first_day_with_the_mixer.md" "${PKG_DIR}/docs/first_day_with_the_mixer.md"
 
 mkdir -p "${OUT_DIR}"
 OUT_TAR="${OUT_DIR}/${PKG_NAME}.tar.gz"

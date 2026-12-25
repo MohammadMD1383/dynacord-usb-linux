@@ -2,6 +2,8 @@
 Description=Dynacord PowerMate 3 / CMS 3 USB Audio & MIDI Driver
 After=pipewire.service wireplumber.service sound.target
 Wants=pipewire.service
+# Not for root or the login screen, which would take the mixer away from the user
+ConditionUser=!@system
 
 [Service]
 Type=simple

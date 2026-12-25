@@ -10,6 +10,7 @@ set -euo pipefail
 #       apt-get download linux-image-$V linux-modules-$V linux-modules-extra-$V
 #       for d in *.deb; do dpkg-deb -x "$d" kernel; done
 # Set REPLAY=FILE.bulk to send a real recording, and pass --replayed FILE.s24.
+# Set HALT=1 to let the mixer stop when it runs dry, as a real one does (needs KVM).
 # The VM has its own /tmp and /run, so keep all files elsewhere.
 # Needs: qemu-system-x86, busybox-static, cpio, zstd, kmod, python3, pipewire, wireplumber, dbus.
 
@@ -74,7 +75,7 @@ echo "check.py exit code: \$?"
 EOF
 
 (cd "${WORK}/fs" && find . | cpio -o -H newc --quiet | gzip -1) > "${WORK}/initrd.gz"
-python3 "${HERE}/mixer_sim.py" serve ${REPLAY:+--replay "${REPLAY}"} &
+python3 "${HERE}/mixer_sim.py" serve ${REPLAY:+--replay "${REPLAY}"} ${HALT:+--halt} &
 SIM=$!
 
 ACCEL=tcg,thread=multi

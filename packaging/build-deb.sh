@@ -45,6 +45,7 @@ chmod 644 "${STAGE}/usr/lib/systemd/user/dynacord-usb.service"
 
 install -m644 "${REPO_ROOT}/LICENSE" "${STAGE}/usr/share/doc/dynacord-usb/copyright"
 install -m644 "${REPO_ROOT}/README.md" "${STAGE}/usr/share/doc/dynacord-usb/README.md"
+install -m644 "${REPO_ROOT}/docs/first_day_with_the_mixer.md" "${STAGE}/usr/share/doc/dynacord-usb/first_day_with_the_mixer.md"
 
 INSTALLED_KB="$(du -sk "${STAGE}/usr" | awk '{print $1}')"
 
@@ -56,6 +57,7 @@ Priority: optional
 Architecture: ${DEB_ARCH}
 Installed-Size: ${INSTALLED_KB}
 Depends: libc6 (>= 2.35), libpipewire-0.3-0t64 | libpipewire-0.3-0, libasound2t64 | libasound2
+Recommends: rtkit
 Maintainer: MohammadMD1383 <https://github.com/MohammadMD1383/dynacord-usb-linux>
 Homepage: https://github.com/MohammadMD1383/dynacord-usb-linux
 Description: Linux userspace USB Audio & dual-port MIDI driver for Dynacord PowerMate 3 / CMS 3
@@ -68,13 +70,62 @@ EOF
 cat > "${STAGE}/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
-if [ "$1" = "configure" ] && command -v udevadm >/dev/null 2>&1; then
+[ "$1" = "configure" ] || exit 0
+UNIT=dynacord-usb.service
+
+if command -v udevadm >/dev/null 2>&1; then
     udevadm control --reload-rules >/dev/null 2>&1 || true
     udevadm trigger --subsystem-match=usb --attr-match=idVendor=0562 --attr-match=idProduct=03eb >/dev/null 2>&1 || true
 fi
+
+for f in /usr/local/bin/dynacord-usb /etc/udev/rules.d/60-dynacord-usb.rules; do
+    if [ -e "$f" ]; then
+        echo "dynacord-usb: WARNING: an older copy hides this package. Remove it: sudo rm '$f'"
+    fi
+done
+getent passwd | while IFS=: read -r _ _ uid _ _ home _; do
+    f="$home/.config/systemd/user/$UNIT"
+    if [ "$uid" -ge 1000 ] && [ -e "$f" ]; then
+        echo "dynacord-usb: WARNING: an older copy hides this package. Remove it: rm '$f'"
+    fi
+done
+
+command -v systemctl >/dev/null 2>&1 || exit 0
+# Versions before 0.3.0 did not start by themselves. Afterwards respect what the user has set.
+if [ -z "$2" ] || dpkg --compare-versions "$2" lt 0.3.0; then
+    systemctl --global enable "$UNIT" >/dev/null 2>&1 || true
+    action=restart
+else
+    action=try-restart
+fi
+if [ -d /run/systemd/system ]; then
+    loginctl list-users --no-legend 2>/dev/null | while read -r uid name _; do
+        [ "$uid" -ge 1000 ] || continue
+        timeout 10 systemctl --user --machine="$name@.host" daemon-reload >/dev/null 2>&1 </dev/null || true
+        timeout 20 systemctl --user --machine="$name@.host" "$action" "$UNIT" >/dev/null 2>&1 </dev/null || true
+    done
+fi
+echo "dynacord-usb: the driver starts by itself. Check it with: dynacord-usb status"
+echo "dynacord-usb: to turn that off for you: systemctl --user mask --now $UNIT"
 exit 0
 EOF
 chmod 755 "${STAGE}/DEBIAN/postinst"
+
+cat > "${STAGE}/DEBIAN/prerm" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = "remove" ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl --global disable dynacord-usb.service >/dev/null 2>&1 || true
+    if [ -d /run/systemd/system ]; then
+        loginctl list-users --no-legend 2>/dev/null | while read -r uid name _; do
+            [ "$uid" -ge 1000 ] || continue
+            timeout 20 systemctl --user --machine="$name@.host" stop dynacord-usb.service >/dev/null 2>&1 </dev/null || true
+        done
+    fi
+fi
+exit 0
+EOF
+chmod 755 "${STAGE}/DEBIAN/prerm"
 
 cat > "${STAGE}/DEBIAN/postrm" <<'EOF'
 #!/bin/sh

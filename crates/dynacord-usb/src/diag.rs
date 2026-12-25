@@ -20,7 +20,7 @@ use dynacord_proto::{
 };
 
 use crate::engine::{run_usb_streaming_session, EngineConfig, StreamQueues};
-use crate::usbdevfs::{find_dynacord_devices, UsbDevice};
+use crate::usbdevfs::{find_dynacord_devices, list_vendor_devices, UsbDevice};
 
 /// Format a hex dump of raw USB descriptors for diagnostic logging.
 fn format_hex_dump(bytes: &[u8]) -> String {
@@ -33,6 +33,29 @@ fn format_hex_dump(bytes: &[u8]) -> String {
         s.push('\n');
     }
     s
+}
+
+/// Files from `install.sh` that take precedence over an installed package, with the commands that
+/// remove them.
+pub fn old_copies() -> Vec<String> {
+    if !Path::new("/usr/bin/dynacord-usb").exists() {
+        return Vec::new();
+    }
+    let unit = std::env::var_os("HOME")
+        .map(|h| Path::new(&h).join(".config/systemd/user/dynacord-usb.service"));
+    let user_unit = unit
+        .filter(|p| p.exists())
+        .map(|p| (p.display().to_string(), "rm"));
+    [
+        "/usr/local/bin/dynacord-usb",
+        "/etc/udev/rules.d/60-dynacord-usb.rules",
+    ]
+    .into_iter()
+    .filter(|p| Path::new(p).exists())
+    .map(|p| (p.to_string(), "sudo rm"))
+    .chain(user_unit)
+    .map(|(p, rm)| format!("An older copy hides the installed package: {p}. Remove it: {rm} '{p}'"))
+    .collect()
 }
 
 /// Run `dynacord-usb doctor [--save <file>]`: comprehensive hardware & system health check.
@@ -74,6 +97,18 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
     #[cfg(not(feature = "pipewire"))]
     let _ = writeln!(out, "  PipeWire backend compiled in:                  NO");
 
+    for text in old_copies() {
+        let _ = writeln!(out, "  [WARN] {text}");
+    }
+    let _ = writeln!(out, "  USB devices from Dynacord:");
+    let all = list_vendor_devices();
+    for d in &all {
+        let _ = writeln!(out, "    {d}");
+    }
+    if all.is_empty() {
+        let _ = writeln!(out, "    none");
+    }
+
     let devices = find_dynacord_devices()?;
     if devices.is_empty() {
         let _ = writeln!(
@@ -83,11 +118,11 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
         let _ = writeln!(out, "Checks:");
         let _ = writeln!(
             out,
-            "  1. Verify the PowerMate 3 / CMS 3 is powered on and connected via USB."
+            "  1. Switch the mixer off, connect the USB cable, switch the mixer on. Its USB part may not appear if the cable is connected later."
         );
         let _ = writeln!(
             out,
-            "  2. Run `lsusb | grep -i 0562` to confirm kernel USB enumeration."
+            "  2. Try another cable and another USB port, without a hub."
         );
         print!("{out}");
         if let Some(p) = save_path {
@@ -126,7 +161,7 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
 
         match UsbDevice::open(info) {
             Err(e) => {
-                let _ = writeln!(out, "  [ERROR] Failed to open device: {e}");
+                let _ = writeln!(out, "  [FAIL] The mixer cannot be opened: {e}");
             }
             Ok(mut dev) => {
                 if let Some(dd) = dev.parsed.device {
@@ -238,6 +273,12 @@ pub fn run_doctor(save_path: Option<&Path>) -> io::Result<()> {
 
                 let _ = writeln!(out, "\n  EP0 Control Protocol Probes:");
                 match dev.configure_and_claim_all() {
+                    Err(e) if e.kind() == io::ErrorKind::AddrInUse => {
+                        let _ = writeln!(
+                            out,
+                            "    [INFO] Not tested, because {e}\n           If audio works, everything is fine."
+                        );
+                    }
                     Err(e) => {
                         let _ = writeln!(out, "    [FAIL] configure_and_claim_all: {e}");
                     }
@@ -411,6 +452,7 @@ pub fn run_test_tone(
             c, PLAYBACK_CHANNEL_NAMES[c], freqs[c], gain_db
         );
     }
+    println!("  Turn the faders and amplifiers down first. The tones fade in within a second.");
     for (c, name) in CAPTURE_CHANNEL_NAMES.iter().enumerate().take(channels) {
         println!("  IN  Ch {} ({}): metering & recording", c, name);
     }
@@ -422,12 +464,14 @@ pub fn run_test_tone(
     // Pre-fill ~20 ms of sine frames before starting USB streaming so startup has zero underruns
     let sr_f = sample_rate.as_u32() as f64;
     let mut phase = [0.0f64; 4];
+    let mut fade = 0.0f32;
     let mut gen_frames = |count: usize, buf: &mut Vec<[i32; 4]>| {
         buf.clear();
         for _ in 0..count {
+            fade = (fade + 1.0 / sr_f as f32).min(1.0);
             let mut f = [0i32; 4];
             for c in 0..4 {
-                let s = (phase[c] * std::f64::consts::TAU).sin() as f32 * amp;
+                let s = (phase[c] * std::f64::consts::TAU).sin() as f32 * amp * fade;
                 f[c] = f32_to_s32_24(s);
                 phase[c] += (freqs[c] as f64) / sr_f;
                 if phase[c] >= 1.0 {
@@ -468,7 +512,7 @@ pub fn run_test_tone(
     let mut peak = [0.0f32; 4];
     let mut cap_buf = vec![[0i32; 4]; 1024];
 
-    while Instant::now() < end && !stop_flag.load(Ordering::Relaxed) {
+    while Instant::now() < end && !stop_flag.load(Ordering::Relaxed) && !usb_thread.is_finished() {
         // Keep playback ring topped up to ~25 ms
         let target_fill = (sample_rate.as_u32() as usize) / 40;
         let cur_fill = queues.playback_audio.available_read();
@@ -650,7 +694,7 @@ pub fn run_midi_monitor(
     let mut sent_on = false;
     let mut sent_off = false;
 
-    while Instant::now() < end && !stop_flag.load(Ordering::Relaxed) {
+    while Instant::now() < end && !stop_flag.load(Ordering::Relaxed) && !usb_thread.is_finished() {
         if send_test_note && !sent_on && start.elapsed() >= Duration::from_millis(500) {
             println!("[TX Port 1] 90 3C 64  (Note On C4 vel=100)");
             queues.midi_out[0].push_slice(&[0x90, 0x3C, 0x64]);

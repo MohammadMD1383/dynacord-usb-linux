@@ -16,6 +16,7 @@ pipewire = ["dep:cc", "dep:pkg-config"]
 dynacord-proto = { path = "../dynacord-proto", features = ["std"] }
 libc = "0.2"
 alsa = "0.9"
+serde_json = "1"
 
 [build-dependencies]
 cc = { version = "1", optional = true }

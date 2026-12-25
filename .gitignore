@@ -1,7 +1,7 @@
 # Build outputs
-/target/
+target/
 /target-headless/
-/dist/
+dist/
 **/*.rs.bk
 
 # Python cache

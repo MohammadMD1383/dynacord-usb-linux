@@ -51,6 +51,16 @@ impl<T: Copy + Default> SpscRing<T> {
         w.wrapping_sub(r)
     }
 
+    /// Items ever written, wrapping around. For the producer.
+    pub fn written(&self) -> usize {
+        self.write_idx.load(Ordering::Relaxed)
+    }
+
+    /// Items ever read, wrapping around. For the consumer.
+    pub fn read(&self) -> usize {
+        self.read_idx.load(Ordering::Relaxed)
+    }
+
     #[inline]
     #[allow(dead_code)]
     pub fn available_write(&self) -> usize {
