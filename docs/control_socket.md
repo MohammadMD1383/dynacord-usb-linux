@@ -20,7 +20,8 @@ Settings that interrupt the audio are refused while a recording runs.
 
 ## Status
 
-- `state`: `waiting` or `streaming`; `message` explains it in words.
+- `state`: `waiting` or `streaming`; `message` explains it in words. While streaming it is `Working`, `Connecting`, or
+  what keeps the sound from working right now. The latter is also in `trouble`, which is null otherwise.
 - `session` (only while streaming): `device`, `rate`, `channels`, `seconds`, `realtime`, `console_clock`,
   `clock_offset_ppm`, `block`, and `latency_ms`. The latency is calculated from the queue lengths. It is not
   measured, and it does not contain the converters of the console.
@@ -43,5 +44,6 @@ Settings that interrupt the audio are refused while a recording runs.
 | `stop-input` | (none) The console stops sending without an error, until the driver restarts the stream |
 | `halt` | (none) The console stops completely, as a real one does when its output runs dry |
 | `fail-transfers` | Input transfers to fail |
+| `busy`, `no-answer`, `no-bandwidth` | Times that the console refuses to start, as if another program had it, it did not answer, or the USB port had no room. Use `unplug 300` afterwards |
 | `lose-feedback` | Lose every N-th clock packet (0 = off) |
 | `stale-byte` | Send every N-th sample with a wrong sign, like some consoles do (0 = off) |

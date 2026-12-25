@@ -1018,12 +1018,14 @@ pub fn cancel_and_drain_urblist(fd: RawFd, pools: &mut [&mut [AsyncUrb]], timeou
 
 /// Best-effort realtime scheduling (`SCHED_FIFO`) for the USB I/O thread.
 /// Silently falls back to normal priority if unprivileged (never fails!).
+/// Threads that this one starts later, for example PipeWire's, begin with normal priority.
 pub fn try_enable_realtime_priority(priority: i32) -> bool {
     unsafe {
         let param = libc::sched_param {
             sched_priority: priority,
         };
-        libc::pthread_setschedparam(libc::pthread_self(), libc::SCHED_FIFO, &param) == 0
+        let policy = libc::SCHED_FIFO | libc::SCHED_RESET_ON_FORK;
+        libc::pthread_setschedparam(libc::pthread_self(), policy, &param) == 0
     }
 }
 

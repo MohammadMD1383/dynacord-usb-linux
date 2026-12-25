@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 
 use crate::engine::{Levels, StreamQueues};
 use crate::health::{EventLog, Kind};
-use crate::priority::Realtime;
+use crate::priority::{watch_cpu_limit, Realtime};
 use crate::recorder::Recorder;
 use crate::settings::Settings;
 use crate::virtual_usb;
@@ -125,6 +125,30 @@ struct Session {
     started: Instant,
     seen: Counters,
     was_driving: bool,
+    /// The console has sent something, so the connection works.
+    connected: bool,
+    /// Frames received and sent so far, and when each last increased.
+    progress: [(u64, Instant); 2],
+}
+
+/// After this time without a single sample something is wrong, whatever the reason is.
+const SILENT: Duration = Duration::from_millis(1500);
+/// The same for the start, which can take a while.
+const SILENT_START: Duration = Duration::from_secs(4);
+
+impl Session {
+    /// Why there is no sound although the console is connected.
+    fn trouble(&self, now: Instant) -> Option<&'static str> {
+        let [input, output] = self.progress;
+        let limit = if self.connected { SILENT } else { SILENT_START };
+        if now.saturating_duration_since(input.1) >= limit {
+            Some("The console sends no sound. Switch it off and on again")
+        } else if now.saturating_duration_since(output.1) >= limit {
+            Some("The console takes no sound. Switch it off and on again")
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Default)]
@@ -138,6 +162,25 @@ struct Inner {
     last_problem: Option<Instant>,
     clean_since: Option<Instant>,
     message: String,
+    /// The error that ended the last session, if that one brought no audio at all.
+    failing: Option<String>,
+    /// Why there is no PipeWire.
+    no_audio_server: Option<String>,
+    /// What [`Service::trouble`] said last.
+    trouble: Option<String>,
+}
+
+impl Inner {
+    /// What keeps the sound from working right now.
+    fn find_trouble(&self, now: Instant) -> Option<String> {
+        let s = self.session.as_ref()?;
+        s.trouble(now).map(str::to_string).or_else(|| {
+            let why = self.no_audio_server.as_ref()?;
+            Some(format!(
+                "PipeWire is not available, so programs have no sound ({why}). The recorder works"
+            ))
+        })
+    }
 }
 
 pub struct Service {
@@ -176,11 +219,16 @@ impl Service {
             .name("dynacord-status".into())
             .spawn(move || {
                 let mut last = Instant::now();
+                let mut next_check = last;
                 while !s.stop.load(Ordering::Relaxed) {
                     thread::sleep(TICK);
                     let now = Instant::now();
                     s.collect(now, now - last);
                     last = now;
+                    if now >= next_check {
+                        next_check = now + Duration::from_secs(1);
+                        s.check_priority();
+                    }
                 }
                 s.interrupt.store(true, Ordering::Release);
             })?;
@@ -202,8 +250,6 @@ impl Service {
         rate: u32,
         channels: usize,
     ) {
-        self.log
-            .add(Kind::Info, format!("Connected: {device}, {rate} Hz"));
         let mut inner = self.inner.lock().unwrap();
         let now = Instant::now();
         inner.clean_since = Some(now);
@@ -215,7 +261,29 @@ impl Service {
             started: now,
             seen: Counters::default(),
             was_driving: false,
+            connected: false,
+            progress: [(0, now); 2],
         });
+    }
+
+    /// `None` = connected, otherwise the reason why not.
+    pub fn set_audio_server(&self, error: Option<String>) {
+        self.inner.lock().unwrap().no_audio_server = error;
+    }
+
+    fn check_priority(&self) {
+        let Some(usb_thread) = watch_cpu_limit() else {
+            return;
+        };
+        if usb_thread {
+            if let Some(s) = &self.inner.lock().unwrap().session {
+                s.queues.realtime.store(0, Ordering::Relaxed);
+            }
+        }
+        self.log.add(
+            Kind::Problem,
+            "The computer was blocked for a moment, so the sound has no priority until the driver is restarted",
+        );
     }
 
     pub fn session_ended(&self, reason: Result<bool, String>) {
@@ -223,7 +291,8 @@ impl Service {
         let mut inner = self.inner.lock().unwrap();
         inner.log_at = inner.log_at.map(|_| Instant::now());
         self.log_pending(&mut inner, Instant::now());
-        inner.session = None;
+        let started = inner.session.take().is_some_and(|s| s.progress[0].0 > 0);
+        inner.trouble = None;
         inner.meters.iter_mut().flatten().for_each(|m| {
             *m = Meter {
                 clips: m.clips,
@@ -233,13 +302,16 @@ impl Service {
         inner.message = match &reason {
             Ok(true) => "The console was disconnected".into(),
             Ok(false) => "Stopped".into(),
-            Err(e) => format!("Error: {e}"),
+            Err(e) => e.clone(),
         };
         let text = inner.message.clone();
+        // The driver tries again every second, so list an error that stays only once.
+        let failing = (!started && reason.is_err()).then(|| text.clone());
+        let known = failing.is_some() && inner.failing == failing;
+        inner.failing = failing;
         drop(inner);
-        match reason {
-            Ok(false) => {}
-            _ => self.log.add(Kind::Problem, text),
+        if !known && !matches!(reason, Ok(false)) {
+            self.log.add(Kind::Problem, text);
         }
     }
 
@@ -256,6 +328,22 @@ impl Service {
                 let clips = clips[c].swap(0, Ordering::Relaxed);
                 m.update(peak, clips, dt.as_secs_f32(), now);
             }
+        }
+        let st = &s.queues.stats;
+        for (p, frames) in s
+            .progress
+            .iter_mut()
+            .zip([&st.capture_frames, &st.playback_frames])
+        {
+            let frames = frames.load(Ordering::Relaxed);
+            if frames != p.0 {
+                *p = (frames, now);
+            }
+        }
+        if !s.connected && s.progress[0].0 > 0 {
+            s.connected = true;
+            let text = format!("Connected: {}, {} Hz", s.device, s.rate);
+            self.log.add(Kind::Info, text);
         }
         let driving = s.queues.console_driving.load(Ordering::Relaxed);
         if driving != s.was_driving {
@@ -291,6 +379,17 @@ impl Service {
             }
         }
         self.log_pending(inner, now);
+        let trouble = inner.find_trouble(now);
+        if trouble.is_some() {
+            inner.clean_since = Some(now);
+        }
+        if trouble != inner.trouble {
+            match &trouble {
+                Some(text) => self.log.add(Kind::Problem, text.clone()),
+                None => self.log.add(Kind::Info, "The sound works again"),
+            }
+            inner.trouble = trouble;
+        }
     }
 
     fn log_pending(&self, inner: &mut Inner, now: Instant) {
@@ -391,7 +490,13 @@ impl Service {
             let q = &s.queues;
             let driving = q.console_driving.load(Ordering::Relaxed);
             v["state"] = "streaming".into();
-            v["message"] = "Working".into();
+            v["message"] = match &inner.trouble {
+                Some(text) => text.as_str(),
+                None if s.connected => "Working",
+                None => "Connecting",
+            }
+            .into();
+            v["trouble"] = inner.trouble.clone().into();
             v["session"] = json!({
                 "device": s.device,
                 "rate": s.rate,
@@ -505,6 +610,17 @@ impl Service {
                 };
                 if let Some(s) = switch {
                     s.store(true, Ordering::Relaxed);
+                    return done;
+                }
+                let refuse = match text("kind") {
+                    "busy" => libc::EBUSY,
+                    "no-answer" => libc::ETIMEDOUT,
+                    "no-bandwidth" => libc::ENOSPC,
+                    _ => 0,
+                };
+                if refuse != 0 {
+                    f.fail_setup_errno.store(refuse as u32, Ordering::Relaxed);
+                    f.fail_setup.store(n, Ordering::Relaxed);
                     return done;
                 }
                 let which = match text("kind") {

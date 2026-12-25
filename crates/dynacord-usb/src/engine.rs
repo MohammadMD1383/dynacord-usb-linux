@@ -58,7 +58,8 @@ pub struct StreamQueues {
     pub capture_push_ns: AtomicU64,
     /// Nominal audio frames moved per URB in the running session.
     pub urb_frames: AtomicUsize,
-    /// Set by a backend that lost its connection (e.g. PipeWire was restarted).
+    /// Set by a backend that lost its connection (e.g. PipeWire was restarted). The USB stream and
+    /// the recorder go on meanwhile.
     pub backend_failed: AtomicBool,
     /// Second copy of the captured audio for the recorder, independent of the audio backend.
     pub tap: Option<Arc<Tap>>,
@@ -766,10 +767,6 @@ pub fn run_usb_streaming_session(
     let mut dropouts = 0u32;
 
     while !stop_flag.load(Ordering::Relaxed) {
-        if queues.backend_failed.load(Ordering::Acquire) {
-            fatal_error = Some(io::Error::other("audio backend connection lost"));
-            break;
-        }
         if !health_checked && started.elapsed() >= Duration::from_secs(2) {
             health_checked = true;
             if total_capture_frames == first_frame {
@@ -1200,13 +1197,15 @@ pub fn run_usb_streaming_session(
                 if halted {
                     "the console stopped sending audio"
                 } else {
-                    "the console sends no audio"
+                    "the console sends no sound"
                 },
             ));
             break;
         }
         if consecutive_fatal_errors > 64 || capture_error_streak > 64 {
-            fatal_error = Some(io::Error::other("too many consecutive USB transfer errors"));
+            fatal_error = Some(io::Error::other(
+                "the USB connection keeps failing. Try another cable and USB port",
+            ));
             break;
         }
     }

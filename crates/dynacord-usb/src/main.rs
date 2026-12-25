@@ -199,9 +199,85 @@ fn run_daemon(
     res
 }
 
+/// The sound devices in PipeWire. They come back by themselves when PipeWire does, while the USB
+/// stream and the recorder go on.
+struct PipeWireKeeper {
+    stop: Arc<AtomicBool>,
+    thread: Option<thread::JoinHandle<()>>,
+}
+
+impl PipeWireKeeper {
+    fn start(
+        service: &Arc<Service>,
+        queues: &Arc<StreamQueues>,
+        connect: impl Fn() -> io::Result<PipeWireBridge> + Send + 'static,
+    ) -> (Self, io::Result<()>) {
+        let first = connect();
+        let result = match &first {
+            Ok(_) => Ok(()),
+            Err(e) => Err(io::Error::new(e.kind(), e.to_string())),
+        };
+        service.set_audio_server(result.as_ref().err().map(|e| e.to_string()));
+        let mut bridge = first.ok();
+        let stop = Arc::new(AtomicBool::new(false));
+        let (service, queues, stopped) =
+            (Arc::clone(service), Arc::clone(queues), Arc::clone(&stop));
+        let thread = thread::spawn(move || {
+            let mut ticks = 0u32;
+            while !stopped.load(Ordering::Relaxed) {
+                thread::sleep(Duration::from_millis(50));
+                if queues.backend_failed.swap(false, Ordering::AcqRel) {
+                    bridge = None;
+                    queues.console_driving.store(false, Ordering::Relaxed);
+                    service.set_audio_server(Some("it has stopped".into()));
+                    ticks = 0;
+                }
+                ticks += 1;
+                if bridge.is_none() && ticks % 20 == 0 {
+                    bridge = connect().ok();
+                    if bridge.is_some() {
+                        service.set_audio_server(None);
+                    }
+                }
+            }
+        });
+        let thread = Some(thread);
+        (Self { stop, thread }, result)
+    }
+}
+
+impl Drop for PipeWireKeeper {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+/// What an error of the USB connection means, and what to do about it.
+fn explain(e: &io::Error) -> String {
+    let text = match e.raw_os_error() {
+        Some(libc::ENOSPC) => {
+            "This USB connection has no room for the console's sound. Unplug other USB sound and \
+             video devices, or use another USB port"
+        }
+        Some(libc::EBUSY) => {
+            "Another program is using the console, for example a test that still runs, or a virtual \
+             machine. Close it"
+        }
+        Some(libc::ETIMEDOUT | libc::EPIPE | libc::EPROTO | libc::EILSEQ | libc::EIO) => {
+            "The console does not answer. If this goes on, switch it off and on, and try another \
+             cable and USB port"
+        }
+        _ => return format!("Error: {e}"),
+    };
+    format!("{text} ({e})")
+}
+
 /// Streams whenever a console is connected, until `stop_flag`.
 fn run_sessions(
-    service: &Service,
+    service: &Arc<Service>,
     backend: AudioBackendKind,
     alsa_cap_dev: &str,
     alsa_pb_dev: &str,
@@ -330,58 +406,36 @@ fn run_sessions(
         last_open_error.clear();
 
         // Start audio backend
-        let mut _pw_bridge: Option<PipeWireBridge> = None;
+        let mut _pw_bridge: Option<PipeWireKeeper> = None;
         let mut _alsa_bridge: Option<AlsaLoopbackBridge> = None;
 
         match backend {
-            AudioBackendKind::Auto => {
-                match PipeWireBridge::start(
-                    speed,
-                    effective_rate,
-                    quantum,
-                    split_devices,
-                    console_margin_ms,
-                    Arc::clone(&queues),
-                ) {
-                    Ok(pw) => {
-                        eprintln!(
-                            "[dynacord-usb] PipeWire Audio active: {}ch @ {} Hz (quantum={} fr)",
-                            speed.channels(),
-                            effective_rate.as_u32(),
-                            quantum
-                        );
-                        _pw_bridge = Some(pw);
-                    }
-                    Err(e) => {
-                        eprintln!("[dynacord-usb] PipeWire unavailable ({e}).");
-                        service.set_message(format!("PipeWire is not available: {e}"));
-                        eprintln!(
-                            "[dynacord-usb] Tip: If running on a non-PipeWire system, load `sudo modprobe snd-aloop` and pass `--backend alsa`."
-                        );
-                        if once {
-                            return Err(e);
-                        }
-                        thread::sleep(Duration::from_secs(3));
-                        continue;
-                    }
+            AudioBackendKind::Auto | AudioBackendKind::PipeWire => {
+                let q = Arc::clone(&queues);
+                let connect = move || {
+                    PipeWireBridge::start(
+                        speed,
+                        effective_rate,
+                        quantum,
+                        split_devices,
+                        console_margin_ms,
+                        Arc::clone(&q),
+                    )
+                };
+                let (keeper, result) = PipeWireKeeper::start(service, &queues, connect);
+                match result {
+                    Ok(()) => eprintln!(
+                        "[dynacord-usb] PipeWire Audio active: {}ch @ {} Hz (quantum={} fr)",
+                        speed.channels(),
+                        effective_rate.as_u32(),
+                        quantum
+                    ),
+                    Err(e) if once || backend == AudioBackendKind::PipeWire => return Err(e),
+                    Err(_) => eprintln!(
+                        "[dynacord-usb] Tip: If running on a non-PipeWire system, load `sudo modprobe snd-aloop` and pass `--backend alsa`."
+                    ),
                 }
-            }
-            AudioBackendKind::PipeWire => {
-                let pw = PipeWireBridge::start(
-                    speed,
-                    effective_rate,
-                    quantum,
-                    split_devices,
-                    console_margin_ms,
-                    Arc::clone(&queues),
-                )?;
-                eprintln!(
-                    "[dynacord-usb] PipeWire Audio active: {}ch @ {} Hz (quantum={} fr)",
-                    speed.channels(),
-                    effective_rate.as_u32(),
-                    quantum
-                );
-                _pw_bridge = Some(pw);
+                _pw_bridge = Some(keeper);
             }
             AudioBackendKind::AlsaLoopback => {
                 let ab = AlsaLoopbackBridge::start(
@@ -460,7 +514,7 @@ fn run_sessions(
             stream_until_stopped(service, &mut dev, cfg, &queues, console_margin_ms.is_some());
         let received = queues.stats.capture_frames.load(Ordering::Relaxed) > 0;
         match &res {
-            Err(e) if e.kind() == io::ErrorKind::TimedOut && !received => silent_sessions += 1,
+            Err(e) if is_silence(e) && !received => silent_sessions += 1,
             Err(e) if e.kind() == io::ErrorKind::Unsupported && effective_rate == rate => {
                 let text = format!("{e}; using 48000 Hz");
                 eprintln!("[dynacord-usb] {text}");
@@ -471,7 +525,7 @@ fn run_sessions(
         }
         service.session_ended(match &res {
             Ok(summary) => Ok(summary.disconnected),
-            Err(e) => Err(e.to_string()),
+            Err(e) => Err(explain(e)),
         });
 
         // Drop the PipeWire / ALSA bridges cleanly before waiting for replug
@@ -520,6 +574,12 @@ fn run_sessions(
     Ok(())
 }
 
+/// Whether the engine saw the console stop. A console that is still starting reports the system's own
+/// "timed out", which is something else.
+fn is_silence(e: &io::Error) -> bool {
+    e.kind() == io::ErrorKind::TimedOut && e.raw_os_error().is_none()
+}
+
 /// One connection to the console. A console that halts is started again at once, while the audio and
 /// MIDI devices stay, so that a recording application keeps its connections.
 fn stream_until_stopped(
@@ -538,7 +598,7 @@ fn stream_until_stopped(
         let res = run_usb_streaming_session(dev, cfg, Arc::clone(queues), interrupt);
         let received = queues.stats.capture_frames.load(Ordering::Relaxed) > 0;
         match &res {
-            Err(e) if e.kind() == io::ErrorKind::TimedOut && received => {
+            Err(e) if is_silence(e) && received => {
                 if started.elapsed() > Duration::from_secs(60) {
                     halts = 0;
                 }
@@ -551,9 +611,7 @@ fn stream_until_stopped(
                 eprintln!("[dynacord-usb] {e}; starting it again");
                 let until = Instant::now() + Duration::from_millis(pause);
                 while Instant::now() < until {
-                    if service.interrupt.load(Ordering::Relaxed)
-                        || queues.backend_failed.load(Ordering::Relaxed)
-                    {
+                    if service.interrupt.load(Ordering::Relaxed) {
                         return res;
                     }
                     thread::sleep(Duration::from_millis(20));

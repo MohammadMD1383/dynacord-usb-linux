@@ -108,6 +108,9 @@ pub struct Faults {
     pub stop_input: AtomicBool,
     /// Milliseconds for which the console disappears from the bus.
     pub unplug_ms: AtomicU32,
+    /// Refuse to be started this many times, with the system error `fail_setup_errno`.
+    pub fail_setup: AtomicU32,
+    pub fail_setup_errno: AtomicU32,
 }
 
 /// Counters for the tests.
@@ -174,6 +177,7 @@ struct State {
     stale_byte0: u8,
     stale_count: u32,
     gone_until: Option<Instant>,
+    refused: u32,
 }
 
 pub struct VirtualConsole {
@@ -331,6 +335,7 @@ impl VirtualConsole {
                 stale_byte0: 0,
                 stale_count: 0,
                 gone_until: None,
+                refused: 0,
             }),
         });
         CONSOLES.write().unwrap().push(Arc::clone(&console));
@@ -652,6 +657,23 @@ impl VirtualConsole {
         }
         if st.gone_until.is_some() {
             return Err(errno(libc::ENODEV));
+        }
+        let code = self.faults.fail_setup_errno.load(Ordering::Relaxed) as c_int;
+        let step = match code {
+            libc::EBUSY => sys::USBDEVFS_DISCONNECT_CLAIM,
+            libc::ENOSPC => sys::USBDEVFS_SETINTERFACE,
+            _ => sys::USBDEVFS_CONTROL,
+        };
+        let refuse = req == step && self.faults.fail_setup.load(Ordering::Relaxed) > 0;
+        if refuse && st.queued() == 0 {
+            // Control requests are repeated up to this often before the driver gives up.
+            let tries = if step == sys::USBDEVFS_CONTROL { 8 } else { 0 };
+            st.refused += 1;
+            if st.refused > tries {
+                st.refused = 0;
+                self.faults.fail_setup.fetch_sub(1, Ordering::Relaxed);
+            }
+            return Err(errno(code));
         }
         match req {
             sys::USBDEVFS_GET_SPEED => Ok(sys::USB_SPEED_HIGH),

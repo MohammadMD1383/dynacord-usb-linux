@@ -101,6 +101,15 @@ static struct clock_target *clock_target(struct spa_io_clock *clock) {
     return (struct clock_target *)(&clock->next_nsec + 1);
 }
 
+/* Up to PipeWire 1.2 only this configuration gives the audio threads of a program realtime
+ * priority. Without it a busy desktop delays our nodes, and with them the whole audio graph. Since
+ * 1.4 the default configuration does it, and the other one no longer exists. */
+static const char *realtime_config(void) {
+    int major = 0, minor = 0;
+    sscanf(pw_get_library_version(), "%d.%d", &major, &minor);
+    return major < 1 || (major == 1 && minor < 3) ? "client-rt.conf" : "client.conf";
+}
+
 /* The console can only lead with a PipeWire that lets drivers read their target. */
 static int runtime_can_lead(void) {
     int major = 0;
@@ -333,7 +342,9 @@ static void load_split_device(struct dynacord_pw_ctx *ctx, const struct split_de
  * the link targets right away. */
 static void load_split_devices(struct dynacord_pw_ctx *ctx) {
     ctx->split_loaded = 1;
-    ctx->split_context = pw_context_new(pw_thread_loop_get_loop(ctx->loop), NULL, 0);
+    ctx->split_context = pw_context_new(
+        pw_thread_loop_get_loop(ctx->loop),
+        pw_properties_new(PW_KEY_CONFIG_NAME, realtime_config(), NULL), 0);
     if (!ctx->split_context) {
         fprintf(stderr, "[dynacord-usb] Warning: no single-channel devices: %s\n",
                 strerror(errno));
@@ -696,6 +707,9 @@ dynacord_pw_ctx *dynacord_pw_start(
         PW_KEY_NODE_LATENCY, lat_str,
         NULL
     );
+
+    pw_properties_set(cap_props, PW_KEY_CONFIG_NAME, realtime_config());
+    pw_properties_set(pb_props, PW_KEY_CONFIG_NAME, realtime_config());
 
     if (console_clock) {
         /* Above every sound card (at most 2000 or so) and PipeWire's own dummy driver. */

@@ -51,7 +51,21 @@ fn status_text(v: &Value) -> String {
             s["rate"],
             s["channels"],
             duration_text(n(&s["seconds"])),
-        )
+        ) + &match v["message"].as_str() {
+            Some("Working") if h["clean"] == true => {
+                format!(
+                    "Working, no problems for {}\n",
+                    duration_text(n(&h["clean_seconds"]))
+                )
+            }
+            Some("Working") => {
+                format!(
+                    "Working, fine again for {}\n",
+                    duration_text(n(&h["clean_seconds"]))
+                )
+            }
+            other => format!("{}\n", other.unwrap_or_default()),
+        }
     };
     out += &format!(
         "Health:    {} output dropouts, {} console stops, {} input samples lost, {} USB errors, {} clicks\n",

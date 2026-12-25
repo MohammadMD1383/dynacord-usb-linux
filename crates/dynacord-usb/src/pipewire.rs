@@ -324,6 +324,10 @@ impl ReadyHandle {
     }
 }
 
+// Safety: the shim's functions may be called from any thread, one at a time.
+#[cfg(feature = "pipewire")]
+unsafe impl Send for PipeWireBridge {}
+
 /// Active PipeWire audio bridge. Stops cleanly on `Drop`.
 pub struct PipeWireBridge {
     #[cfg(feature = "pipewire")]

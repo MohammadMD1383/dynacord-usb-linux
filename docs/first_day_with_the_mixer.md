@@ -65,7 +65,10 @@ If it lists no problem, the driver is ready for real work.
 | Output dropouts | Set *USB safety* to *Safest* and *Block size* to 512. Close heavy programs. Use the power supply on a laptop. |
 | "Input lost" | The same, and connect the mixer directly to the computer instead of a hub. |
 | "The console stopped" | The computer was late for a moment, and this mixer then stops. The driver starts it again in about a third of a second, and recordings go on with silence of that length. If it repeats, do the same as for output dropouts. If it never comes back, switch the mixer off and on. |
-| "the console sends no audio" | Switch the mixer off and on. Try 48 kHz. |
+| "The console sends no sound" or "takes no sound" | Switch the mixer off and on. Try 48 kHz. |
+| "The console does not answer" | Normal for a few seconds while the mixer starts. If it stays, switch the mixer off and on, then try another cable and USB port. |
+| "This USB connection has no room" | Unplug other USB sound and video devices, or use another USB port. |
+| "PipeWire is not available" | `systemctl --user restart pipewire wireplumber`. The mixer and the driver's recorder go on meanwhile. |
 | A recording app recorded the laptop's microphone | The USB cable was loose, and the app moved to another input. Select the mixer again. The driver's own recorder never does that. |
 | Inputs 3-4 silent in the desktop, but moving in the control center | Set the volume of the input *all 4 channels* to 100 % in the sound settings. |
 | "Cannot record to ... Using ... instead" | The disk is full, missing or broken. The recording goes on in your music folder under `Dynacord`. |

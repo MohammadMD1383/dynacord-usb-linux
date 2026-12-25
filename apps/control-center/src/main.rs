@@ -538,6 +538,10 @@ impl Ui {
         let (icon, class, title) = if s.is_null() {
             let text = v["message"].as_str().unwrap_or_default().to_string();
             ("network-offline-symbolic", "warning", text)
+        } else if v["message"] != "Working" {
+            // "Connecting", or what keeps the sound from working right now.
+            let text = v["message"].as_str().unwrap_or_default().to_string();
+            ("dialog-warning-symbolic", "warning", text)
         } else if problems.is_empty() {
             let text = format!("Working, no problems for {clean}");
             ("emblem-ok-symbolic", "success", text)
