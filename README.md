@@ -110,7 +110,7 @@ The same from a terminal:
 | `dynacord-usb report --save report.txt` | Everything needed for a problem report |
 | `dynacord-usb run --virtual` | Try the driver without a mixer |
 
-- **The recorder sits inside the driver**, before PipeWire and any recording app, so a crash there does not touch it. It keeps the last 30 seconds from before you start it. If the mixer is unplugged, the file goes on with silence of the same length, so it stays in time. After a crash or power failure the file is still readable up to the last 2 seconds. A text file next to each take lists its markers, peaks and problems. `config --record auto` records whenever the mixer is connected.
+- **The recorder sits inside the driver**, before PipeWire and any recording app, so a crash there does not touch it. It keeps the last 30 seconds from before you start it. If the mixer is unplugged for up to 30 seconds, the file goes on with silence of the same length, so it stays in time; after that a new file begins. After a crash or power failure the file is still readable up to the last 3 seconds. If the disk fails or is full, or a USB stick is pulled out, the recording goes on in your music folder and begins with the last seconds again. On FAT32 sticks a new part begins at 4 GB, without a gap. The computer does not go to sleep while it records. A text file next to each take lists its markers, peaks and problems. `config --record auto` records whenever the mixer is connected.
 - **Health log:** `~/.local/state/dynacord-usb/health.log`
 - **Own programs** can use the same [control socket](docs/control_socket.md).
 

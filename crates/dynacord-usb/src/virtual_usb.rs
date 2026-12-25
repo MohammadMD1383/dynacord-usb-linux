@@ -29,6 +29,7 @@ use dynacord_proto::dma_i2s::{
 use dynacord_proto::midi::{DEFAULT_CPORT_BYTE, MIDI_PACKET_SIZE, MIDI_PAD_BYTE};
 use dynacord_proto::BusSpeed;
 
+use crate::capture::hardware_time;
 use crate::usbdevfs::{self as sys, DiscoveredDevice, UsbdevfsCtrlTransfer, UsbdevfsUrb};
 
 /// Device and configuration descriptors of a real console (firmware 1.0.2).
@@ -144,7 +145,8 @@ fn take_one(count: &AtomicU32) -> bool {
 }
 
 struct State {
-    epoch: Instant,
+    /// Start of the simulation. Its clock is a crystal, which the computer's time service cannot change.
+    epoch: Duration,
     /// Microframes simulated since `epoch`.
     ticks: u64,
     rate: u32,
@@ -304,7 +306,7 @@ impl VirtualConsole {
             observed: Observed::default(),
             midi_loop,
             st: Mutex::new(State {
-                epoch: Instant::now(),
+                epoch: hardware_time(),
                 ticks: 0,
                 rate: 48_000,
                 input_select: 0x02,
@@ -390,7 +392,7 @@ impl VirtualConsole {
             st.gone_until = Some(Instant::now() + Duration::from_millis(unplug as u64));
             st.fail_all(-libc::ENODEV);
         }
-        let now = (st.epoch.elapsed().as_nanos() as u64) / TICK_NS;
+        let now = ((hardware_time() - st.epoch).as_nanos() as u64) / TICK_NS;
         if st.gone_until.is_some() {
             st.ticks = now;
             return;
@@ -605,7 +607,7 @@ impl VirtualConsole {
             ticks = ticks.min(frames * 8000 / st.rate as u64);
         }
         let due = (st.ticks + ticks.max(1)) * TICK_NS;
-        Duration::from_nanos(due.saturating_sub(st.epoch.elapsed().as_nanos() as u64))
+        Duration::from_nanos(due.saturating_sub((hardware_time() - st.epoch).as_nanos() as u64))
     }
 
     /// `ppoll` on the device node.

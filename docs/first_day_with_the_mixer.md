@@ -68,6 +68,7 @@ If it lists no problem, the driver is ready for real work.
 | "the console sends no audio" | Switch the mixer off and on. Try 48 kHz. |
 | A recording app recorded the laptop's microphone | The USB cable was loose, and the app moved to another input. Select the mixer again. The driver's own recorder never does that. |
 | Inputs 3-4 silent in the desktop, but moving in the control center | Set the volume of the input *all 4 channels* to 100 % in the sound settings. |
+| "Cannot record to ... Using ... instead" | The disk is full, missing or broken. The recording goes on in your music folder under `Dynacord`. |
 | Loud clicks on inputs 1 and 3 | *Repair clicks* must be on. If they stay, change the sample rate once and back. |
 | No devices at all on Ubuntu 22.04 or Mint 21 | They use PulseAudio: `sudo apt install pipewire-pulse wireplumber`, then log out and in. |
 | Hum or wrong pitch in one program | Set that program to the same sample rate as the driver. |

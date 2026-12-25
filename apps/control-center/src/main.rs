@@ -597,7 +597,7 @@ impl Ui {
             (Value::String(e), false) => e.clone(),
             (_, true) => format!(
                 "{}\nAll inputs, 24 bit. {}. Room for {left} more.",
-                r["file"].as_str().unwrap_or_default(),
+                r["file"].as_str().unwrap_or("Waiting for audio from the console"),
                 plural(r["markers"].as_u64().unwrap_or(0), "marker", "markers"),
             ),
             _ => format!(

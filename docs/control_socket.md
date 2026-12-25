@@ -29,6 +29,7 @@ Settings that interrupt the audio are refused while a recording runs.
 - `levels.in`, `levels.out`: per channel `db`, `hold_db` (peak hold) and `clips` (times that three or more samples in a
   row were at full scale).
 - `recorder`: `recording`, `file`, `seconds`, `lost`, `markers`, `free_bytes`, `free_seconds`, `error`.
+  `file` is null while the recorder waits for audio. `lost` counts samples that the disk was too slow for.
 - `events`: `id`, `unix_ms`, `time`, `problem`, `text`.
 
 ## Faults of the virtual console

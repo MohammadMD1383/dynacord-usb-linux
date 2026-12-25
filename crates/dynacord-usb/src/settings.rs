@@ -269,6 +269,7 @@ impl Settings {
             dir: self.record_dir.clone().unwrap_or_else(default_dir),
             preroll_s: self.record_preroll_s,
             split_min: self.record_split_min,
+            auto: self.record_auto,
         }
     }
 

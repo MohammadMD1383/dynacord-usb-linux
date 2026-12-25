@@ -27,9 +27,10 @@ use dynacord_proto::pcm24::{
 };
 use dynacord_proto::{BusSpeed, LatencyPreset, SampleRate};
 
-use crate::capture::{CaptureFilter, FadeIn, LossDetector};
+use crate::capture::{hardware_time, CaptureFilter, FadeIn, LossDetector};
 use crate::priority::{acquire_realtime, request_for_current_thread, PriorityMode, Realtime};
 use crate::ringbuf::{AudioRing, MidiByteRing};
+use crate::tap::Tap;
 use crate::usbdevfs::{
     cancel_and_drain_urblist, poll_usb, reap_urb_nonblocking, AsyncUrb, UrbKind, UsbDevice,
     USBDEVFS_URB_TYPE_BULK, USBDEVFS_URB_TYPE_INTERRUPT, USBDEVFS_URB_TYPE_ISO,
@@ -60,7 +61,7 @@ pub struct StreamQueues {
     /// Set by a backend that lost its connection (e.g. PipeWire was restarted).
     pub backend_failed: AtomicBool,
     /// Second copy of the captured audio for the recorder, independent of the audio backend.
-    pub tap: Option<Arc<AudioRing>>,
+    pub tap: Option<Arc<Tap>>,
     pub levels: [Levels; 2],
     /// Called by the USB thread after new capture data. Used when the console clocks PipeWire.
     pub on_capture: Mutex<Option<Box<dyn Fn() + Send>>>,
@@ -115,7 +116,7 @@ impl StreamQueues {
         Self::with_tap(None)
     }
 
-    pub fn with_tap(tap: Option<Arc<AudioRing>>) -> Arc<Self> {
+    pub fn with_tap(tap: Option<Arc<Tap>>) -> Arc<Self> {
         let rings = || {
             Arc::new([
                 MidiByteRing::with_capacity(65536),
@@ -127,7 +128,7 @@ impl StreamQueues {
 
     /// Fresh audio queues that share the MIDI queues of `self`, so that the MIDI ports and what is
     /// connected to them survive when the console is switched off and on.
-    pub fn next_session(&self, tap: Option<Arc<AudioRing>>) -> Arc<Self> {
+    pub fn next_session(&self, tap: Option<Arc<Tap>>) -> Arc<Self> {
         for ring in self.midi_out.iter() {
             ring.clear_consumer(); // do not play what was sent while the console was away
         }
@@ -135,7 +136,7 @@ impl StreamQueues {
     }
 
     fn with_midi(
-        tap: Option<Arc<AudioRing>>,
+        tap: Option<Arc<Tap>>,
         midi_in: Arc<[MidiByteRing; 2]>,
         midi_out: Arc<[MidiByteRing; 2]>,
     ) -> Arc<Self> {
@@ -613,9 +614,12 @@ pub fn run_usb_streaming_session(
         queues.levels[0].note(frames);
         queues.capture_audio.push_slice(frames);
         if let Some(tap) = &queues.tap {
-            tap.push_slice(frames);
+            tap.push(frames);
         }
     };
+    if let Some(tap) = &queues.tap {
+        tap.session(cfg.sample_rate.as_u32(), speed.channels());
+    }
     let mut loss = LossDetector::new(cfg.sample_rate.as_u32());
     let mut last_bad_feedback = [0u8; 4];
     let mut total_playback_frames = first_frame;
@@ -745,6 +749,8 @@ pub fn run_usb_streaming_session(
     let mut midi_in_error_streak = 0u32;
     let mut fatal_error: Option<io::Error> = None;
     let started = Instant::now();
+    let hw_started = hardware_time();
+    let mut last_capture_visit = hw_started;
     let mut health_checked = false;
     let (mut last_in, mut last_out) = (started, started);
     let mut frames_at_last_check = first_frame;
@@ -971,6 +977,11 @@ pub fn run_usb_streaming_session(
                                             );
                                             deliver(&mut decode_scratch[..n]);
                                             total_capture_frames += n as u64;
+                                        } else if d.status != 0 {
+                                            loss.suspect(
+                                                total_capture_frames,
+                                                Duration::from_millis(1),
+                                            );
                                         }
                                         off += stride;
                                     }
@@ -996,7 +1007,7 @@ pub fn run_usb_streaming_session(
                             capture_error_streak += 1;
                             // The rest of a block that began in an earlier transfer is gone.
                             bulk_residual_len = 0;
-                            loss.suspect();
+                            loss.suspect(total_capture_frames, Duration::from_millis(hb_ms as u64));
                         }
 
                         if let Err(e) = submit_audio_in(urb) {
@@ -1125,20 +1136,22 @@ pub fn run_usb_streaming_session(
         if let Ok(Some(notify)) = queues.on_capture.try_lock().as_deref() {
             notify();
         }
-        // Every queued capture transfer finished before we woke up: the console had nowhere to put
-        // its data for a moment.
-        if in_completed >= in_urb_count {
-            loss.suspect();
-        }
         if in_completed > 0 {
-            let lost = loss.update(started.elapsed(), total_capture_frames);
-            if lost > 0 {
-                queues.stats.capture_lost.fetch_add(lost, Ordering::Relaxed);
+            let now = hardware_time();
+            let since_last = now - std::mem::replace(&mut last_capture_visit, now);
+            // Every queued capture transfer finished before we woke up: the console had nowhere to
+            // put its data for a moment.
+            if in_completed >= in_urb_count {
+                loss.suspect(total_capture_frames, since_last);
+            }
+            if let Some(gap) = loss.update(now - hw_started, total_capture_frames) {
+                queues
+                    .stats
+                    .capture_lost
+                    .fetch_add(gap.frames, Ordering::Relaxed);
                 // Keep the recording as long as the performance, so its tracks stay in time.
                 if let Some(tap) = &queues.tap {
-                    for _ in 0..lost {
-                        tap.push_one([0; 4]);
-                    }
+                    tap.lost(gap.frames, total_capture_frames - gap.after);
                 }
             }
         }

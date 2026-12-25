@@ -93,13 +93,18 @@ fn status_text(v: &Value) -> String {
     }
     let r = &v["recorder"];
     if r["recording"] == true {
-        out += &format!(
-            "Recording: {} to {}\n",
-            duration_text(r["seconds"].as_f64().unwrap_or(0.0) as u64),
-            r["file"].as_str().unwrap_or_default()
-        );
+        out += &match r["file"].as_str() {
+            Some(file) => format!(
+                "Recording: {} to {file}\n",
+                duration_text(r["seconds"].as_f64().unwrap_or(0.0) as u64)
+            ),
+            None => "Recording: starts when audio arrives\n".into(),
+        };
     } else {
         out += "Recording: off\n";
+    }
+    if let Some(e) = r["error"].as_str() {
+        out += &format!("Recorder:  {e}\n");
     }
     out
 }
@@ -154,6 +159,7 @@ pub fn run_record(on: bool) -> io::Result<()> {
     let v = ask_running(&json!({ "cmd": "record", "on": on }))?;
     match v["recorder"]["file"].as_str() {
         Some(file) if on => println!("Recording to {file}"),
+        None if on => println!("Recording starts when audio arrives from the console"),
         _ => println!("Recording stopped"),
     }
     Ok(())

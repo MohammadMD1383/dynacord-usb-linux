@@ -90,14 +90,24 @@ impl WavWriter {
         h
     }
 
+    /// Writes all frames or, if that fails, none.
     pub fn write(&mut self, frames: impl Iterator<Item = PackedFrame>) -> io::Result<()> {
         self.buf.clear();
         for f in frames {
             self.buf.extend_from_slice(&f[..self.channels * 3]);
         }
-        self.file.write_all(&self.buf)?;
+        if let Err(e) = self.file.write_all(&self.buf) {
+            let _ = self.cut_rest();
+            return Err(e);
+        }
         self.frames += (self.buf.len() / (self.channels * 3)) as u64;
         Ok(())
+    }
+
+    /// Remove what follows the last complete frame.
+    fn cut_rest(&mut self) -> io::Result<()> {
+        self.file.set_len(HEADER_BYTES + self.data_bytes())?;
+        self.file.seek(SeekFrom::End(0)).map(|_| ())
     }
 
     /// Make everything written so far survive a crash or power cut.
@@ -117,6 +127,8 @@ impl WavWriter {
 
     /// Adds `markers` (frame, name) and closes the file.
     pub fn finish(mut self, markers: &[(u64, String)]) -> io::Result<()> {
+        // First the header: the audio must be complete even if nothing more fits on the disk.
+        self.write_header(0)?;
         let mut extra = Vec::new();
         if !markers.is_empty() {
             let mut labels = Vec::from(*b"adtl");
@@ -143,12 +155,14 @@ impl WavWriter {
             extra.extend((labels.len() as u32).to_le_bytes());
             extra.extend(labels);
         }
-        if self.data_bytes() % 2 == 1 {
-            self.file.write_all(&[0])?;
+        // Two or four channels of three bytes: the audio never needs a padding byte.
+        let added = self.file.write_all(&extra);
+        match &added {
+            Ok(()) => self.write_header(extra.len() as u64)?,
+            Err(_) => self.cut_rest()?,
         }
-        self.file.write_all(&extra)?;
-        self.write_header(extra.len() as u64)?;
-        self.file.sync_all()
+        self.file.sync_all()?;
+        added
     }
 }
 

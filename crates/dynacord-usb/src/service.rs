@@ -475,6 +475,7 @@ impl Service {
             "record" => {
                 let on = req["on"].as_bool().ok_or("'on' must be true or false")?;
                 self.recorder.set_recording(on)?;
+                self.remember_recording(on);
                 Ok(json!({ "ok": true, "recorder": self.recorder.to_json() }))
             }
             "mark" => {
@@ -519,6 +520,33 @@ impl Service {
             }
             other => Err(format!("Unknown command '{other}'")),
         }
+    }
+
+    /// Note outside of this process that a recording was started by hand.
+    fn remember_recording(&self, on: bool) {
+        let Some(path) = resume_path() else { return };
+        // Best effort: without it a recording is only not resumed after a crash.
+        let _ = match on {
+            true => std::fs::write(path, ""),
+            false => std::fs::remove_file(path),
+        };
+    }
+
+    /// The driver starts. If it crashed during a recording, go on with that.
+    pub fn resume_recording(&self) {
+        if resume_path().is_some_and(|p| p.exists()) {
+            self.log.add(
+                Kind::Problem,
+                "The driver stopped unexpectedly: the recording goes on in a new file",
+            );
+            let _ = self.recorder.set_recording(true);
+        }
+    }
+
+    /// The driver ends in the normal way.
+    pub fn shut_down(&self) {
+        self.recorder.shut_down();
+        self.remember_recording(false);
     }
 
     /// Accept clients until the driver stops.
@@ -614,6 +642,10 @@ impl Drop for SocketGuard {
 pub fn socket_path() -> Option<PathBuf> {
     let dir = std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty())?;
     Some(PathBuf::from(dir).join("dynacord-usb").join("control.sock"))
+}
+
+fn resume_path() -> Option<PathBuf> {
+    socket_path().map(|p| p.with_file_name("recording"))
 }
 
 #[cfg(test)]

@@ -18,6 +18,7 @@ mod service;
 mod settings;
 #[cfg(test)]
 mod sim_tests;
+mod tap;
 mod usbdevfs;
 mod virtual_usb;
 mod wav;
@@ -184,6 +185,7 @@ fn run_daemon(
             None
         }
     };
+    service.resume_recording();
     let res = run_sessions(
         &service,
         backend,
@@ -193,7 +195,7 @@ fn run_daemon(
         once,
         &stop_flag,
     );
-    service.recorder.shut_down();
+    service.shut_down();
     res
 }
 
@@ -448,7 +450,6 @@ fn run_sessions(
         );
 
         let channels = speed.channels();
-        service.recorder.session_starts(hz, channels);
         service.session_started(&queues, &name, hz, channels);
         if settings.record_auto && !service.recorder.is_recording() {
             // A failure is in the event log.
@@ -530,7 +531,6 @@ fn stream_until_stopped(
 ) -> io::Result<SessionSummary> {
     /// Pauses in ms after halts in quick succession.
     const PAUSE_MS: [u64; 6] = [120, 500, 1000, 2000, 5000, 10_000];
-    let hz = cfg.sample_rate.as_u32();
     let mut halts = 0usize;
     loop {
         let started = Instant::now();
@@ -560,9 +560,6 @@ fn stream_until_stopped(
                 }
                 // The console worked before, so it must come back.
                 cfg.silent_after = Some(Duration::from_secs(1));
-                service
-                    .recorder
-                    .session_starts(hz, dev.endpoints.speed.channels());
             }
             _ => return res,
         }

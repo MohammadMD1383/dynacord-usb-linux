@@ -9,14 +9,14 @@ use dynacord_proto::{LatencyPreset, SampleRate};
 
 use crate::capture::FadeIn;
 use crate::engine::{run_usb_streaming_session, EngineConfig, SessionSummary, StreamQueues};
-use crate::ringbuf::AudioRing;
+use crate::tap::{Event, Tap};
 use crate::usbdevfs::UsbDevice;
 use crate::virtual_usb::{counter_sample, Source, VirtualConsole, LOOPBACK_DELAY_FRAMES};
 
 struct Session {
     console: Arc<VirtualConsole>,
     queues: Arc<StreamQueues>,
-    tap: Arc<AudioRing>,
+    tap: Arc<Tap>,
     stop: Arc<AtomicBool>,
     thread: JoinHandle<std::io::Result<SessionSummary>>,
 }
@@ -24,7 +24,7 @@ struct Session {
 impl Session {
     fn start(source: Source, ppm: f64, cfg: EngineConfig) -> Self {
         let console = VirtualConsole::new(source, ppm);
-        let tap = Arc::new(AudioRing::with_capacity(1 << 20));
+        let tap = Arc::new(Tap::with_capacity(1 << 20));
         let queues = StreamQueues::with_tap(Some(Arc::clone(&tap)));
         let stop = Arc::new(AtomicBool::new(false));
         let mut dev = UsbDevice::open(console.discovered()).unwrap();
@@ -41,12 +41,18 @@ impl Session {
         }
     }
 
-    /// Stops and returns the summary and everything that was captured.
+    /// Stops and returns the summary and everything that was captured, as the recorder gets it.
     fn finish(self) -> (SessionSummary, Vec<[i32; 4]>) {
         self.stop.store(true, Ordering::Relaxed);
         let summary = self.thread.join().unwrap().unwrap();
-        let mut x = vec![[0; 4]; self.tap.available_read()];
-        self.tap.pop_slice(&mut x);
+        let mut x = vec![[0; 4]; self.tap.audio.available_read()];
+        self.tap.audio.pop_slice(&mut x);
+        let notes: Vec<_> = std::iter::from_fn(|| self.tap.notes.pop_one()).collect();
+        for n in notes.iter().rev() {
+            if let Event::Lost(frames) = n.event {
+                x.splice(n.at..n.at, vec![[0; 4]; frames as usize]);
+            }
+        }
         assert_eq!(
             self.console
                 .observed
@@ -172,6 +178,32 @@ fn lost_input_is_counted_and_the_recording_keeps_its_length() {
 }
 
 #[test]
+fn silence_is_inserted_exactly_where_the_audio_is_missing() {
+    let s = Session::start(
+        Source::Counter,
+        50.0,
+        config(SampleRate::Hz48000, LatencyPreset::Normal),
+    );
+    sleep(Duration::from_millis(1100));
+    // 3 transfers of 3 ms.
+    s.console
+        .faults
+        .fail_capture_urbs
+        .store(3, Ordering::Relaxed);
+    sleep(Duration::from_millis(1500));
+    let (_, x) = s.finish();
+    let start = FadeIn::frames(48_000);
+    let lost = x[start..].iter().filter(|f| **f == [0; 4]).count();
+    assert!((424..=440).contains(&lost), "{lost} of 432 frames");
+    // Every other frame is where it belongs, up to the accuracy of the count.
+    let all = x.iter().enumerate().skip(start);
+    for (i, f) in all.filter(|(_, f)| **f != [0; 4]) {
+        let n = counter_frame(f).unwrap() as i64;
+        assert!((n - i as i64).abs() <= 8, "frame {n} is at {i}");
+    }
+}
+
+#[test]
 fn transfer_errors_do_not_stop_the_stream() {
     let s = Session::start(
         Source::Counter,
@@ -208,7 +240,8 @@ fn stale_sign_bits_are_repaired_in_the_stream() {
     sleep(Duration::from_millis(1000));
     assert!(s.queues.stats.clicks.load(Ordering::Relaxed) > 100);
     let (_, x) = s.finish();
-    let jump = x
+    // The first ones are needed to recognize the fault.
+    let jump = x[12_000..]
         .windows(2)
         .map(|w| (w[1][0] as i64 - w[0][0] as i64).abs())
         .max();
